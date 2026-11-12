@@ -383,6 +383,11 @@ spec:
                 type: string
               fromPointer:
                 type: string
+              grantedScopes:
+                description: 'This tests the same for an alias of that named list
+                  (issue #1500).'
+                maxLength: 16
+                type: string
               hosts:
                 description: This tests string slice item validation.
                 items:
@@ -10496,6 +10501,11 @@ spec:
                   foo:
                     type: string
                 type: object
+              namedByteSlice:
+                description: 'This tests that a named []byte is a base64 string, like
+                  []byte (issue #1500).'
+                format: byte
+                type: string
               nestedMap:
                 additionalProperties:
                   additionalProperties:
@@ -10608,11 +10618,21 @@ spec:
                   type: string
                 description: This tests pointers are allowed as map values.
                 type: object
+              rawMessage:
+                description: 'This tests that json.RawMessage is a base64 string,
+                  like []byte (issue #1500).'
+                format: byte
+                type: string
               schedule:
                 description: The schedule in Cron format, see https://en.wikipedia.org/wiki/Cron.
                 type: string
               schemaless:
                 description: This tests that the schemaless marker works
+                type: string
+              scopes:
+                description: 'This tests that a named list with text marshalling is
+                  a string (issue #1500).'
+                maxLength: 16
                 type: string
               selectableFieldString:
                 description: This tests that selectable field.
