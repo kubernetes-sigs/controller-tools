@@ -1,0 +1,5 @@
+# Subscribe to breaking-change issues and design proposal PRs using an alias from the project's root OWNERS_ALIASES.
+- repository: kubernetes-sigs/kubebuilder
+  alias: kubebuilder-admins
+- repository: kubernetes-sigs/controller-runtime
+  alias: controller-runtime-maintainers
