@@ -61,7 +61,7 @@ webhooks:
     url: https://anothersomewebhook:9443/validate-testdata-kubebuilder-io-v1-cronjob
   failurePolicy: Fail
   matchPolicy: Equivalent
-  name: validation.cronjob.testdata.kubebuilder.io
+  name: validation.extra.cronjob.testdata.kubebuilder.io
   rules:
   - apiGroups:
     - testdata.kubebuilder.io
