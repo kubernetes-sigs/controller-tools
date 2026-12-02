@@ -41,6 +41,16 @@ var parser *typed.Parser
 var schemaYAML = typed.YAMLObject(`types:
 - name: Duration.time
   scalar: numeric
+- name: encoding.json.RawMessage
+  scalar: untyped
+  list:
+    elementType:
+      namedType: __untyped_atomic_
+    elementRelationship: atomic
+  map:
+    elementType:
+      namedType: __untyped_deduced_
+    elementRelationship: separable
 - name: io.k8s.api.batch.v1.CompletionMode
   scalar: string
 - name: io.k8s.api.batch.v1.JobSchedulingConfiguration
@@ -3239,6 +3249,8 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: foo
       type:
         scalar: string
+- name: io.k8s.sigs.controller-tools.pkg.applyconfiguration.testdata.cronjob.api.v1.NamedBytes
+  scalar: string
 - name: io.k8s.sigs.controller-tools.pkg.applyconfiguration.testdata.cronjob.api.v1.NestedAssociativeList
   list:
     elementType:
@@ -3289,6 +3301,32 @@ var schemaYAML = typed.YAMLObject(`types:
 - name: io.k8s.sigs.controller-tools.pkg.applyconfiguration.testdata.cronjob.api.v1.NoMarkerJobSpec
   map:
     fields:
+    - name: namedBytes
+      type:
+        namedType: io.k8s.sigs.controller-tools.pkg.applyconfiguration.testdata.cronjob.api.v1.NamedBytes
+    - name: rawJSON
+      type:
+        namedType: encoding.json.RawMessage
+    - name: rawJSONList
+      type:
+        list:
+          elementType:
+            namedType: encoding.json.RawMessage
+          elementRelationship: atomic
+    - name: rawJSONMap
+      type:
+        map:
+          elementType:
+            namedType: encoding.json.RawMessage
+    - name: rawJSONObject
+      type:
+        namedType: encoding.json.RawMessage
+    - name: rawJSONPointer
+      type:
+        namedType: encoding.json.RawMessage
+    - name: rawJSONPreserved
+      type:
+        namedType: encoding.json.RawMessage
     - name: suspend
       type:
         scalar: boolean

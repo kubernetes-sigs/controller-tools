@@ -17,6 +17,7 @@ limitations under the License.
 package crd
 
 import (
+	"go/types"
 	"maps"
 
 	apiextensionsv1 "k8s.io/apiextensions-api/pkg/apis/apiextensions/v1"
@@ -24,7 +25,8 @@ import (
 )
 
 // KnownPackages overrides types in some comment packages that have custom validation
-// but don't have validation markers on them (since they're from core Kubernetes).
+// but don't have validation markers on them (since they're from core Kubernetes
+// or the Go standard library).
 var KnownPackages = map[string]PackageOverride{
 	"k8s.io/apimachinery/pkg/apis/meta/v1": func(p *Parser, pkg *loader.Package) {
 		p.Schemata[TypeIdent{Name: "ObjectMeta", Package: pkg}] = apiextensionsv1.JSONSchemaProps{
@@ -91,25 +93,48 @@ var KnownPackages = map[string]PackageOverride{
 		// No point in calling AddPackage, this is the sole inhabitant
 	},
 
-	"k8s.io/apiextensions-api/pkg/apis/apiextensions/v1beta1": apiextensionsJSONOverride,
-	"k8s.io/apiextensions-api/pkg/apis/apiextensions/v1":      apiextensionsJSONOverride,
+	"k8s.io/apiextensions-api/pkg/apis/apiextensions/v1beta1": anyJSONOverride("JSON"),
+	"k8s.io/apiextensions-api/pkg/apis/apiextensions/v1":      anyJSONOverride("JSON"),
 	// The apiextensions types moved to k8s.io/apiextensions-api in k8s v0.38, but the
 	// old packages stick around as deprecated aliases, so downstream projects may still
 	// import them. Overrides are matched by exact package path, so the old paths have
 	// to be handled as well until apiextensions-apiserver drops them.
-	"k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1beta1": apiextensionsJSONOverride,
-	"k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1":      apiextensionsJSONOverride,
+	"k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1beta1": anyJSONOverride("JSON"),
+	"k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1":      anyJSONOverride("JSON"),
 }
 
-// apiextensionsJSONOverride registers the JSON type as an arbitrary object
-// (x-kubernetes-preserve-unknown-fields), since it can't be represented
-// structurally. It is shared between the apiextensions-api packages and the
-// deprecated alias packages in apiextensions-apiserver.
-func apiextensionsJSONOverride(p *Parser, pkg *loader.Package) {
-	p.Schemata[TypeIdent{Name: "JSON", Package: pkg}] = apiextensionsv1.JSONSchemaProps{
-		XPreserveUnknownFields: new(true),
+// anyJSONTypes are the Go standard library types that hold a JSON value of
+// any type, by package path. They are not base64 strings like other byte slices.
+var anyJSONTypes = map[string]string{
+	"encoding/json":          "RawMessage",
+	"encoding/json/jsontext": "Value",
+}
+
+func init() {
+	for pkgPath, typeName := range anyJSONTypes {
+		KnownPackages[pkgPath] = anyJSONOverride(typeName)
 	}
-	p.AddPackage(pkg) // get the rest of the types
+}
+
+// isAnyJSON reports whether typ is one of the anyJSONTypes.
+func isAnyJSON(typ types.Type) bool {
+	named, ok := types.Unalias(typ).(*types.Named)
+	if !ok || named.Obj().Pkg() == nil {
+		return false
+	}
+	return anyJSONTypes[named.Obj().Pkg().Path()] == named.Obj().Name()
+}
+
+// anyJSONOverride registers the named type as an arbitrary JSON value
+// (x-kubernetes-preserve-unknown-fields), since it can't be represented
+// structurally.
+func anyJSONOverride(typeName string) PackageOverride {
+	return func(p *Parser, pkg *loader.Package) {
+		p.Schemata[TypeIdent{Name: typeName, Package: pkg}] = apiextensionsv1.JSONSchemaProps{
+			XPreserveUnknownFields: new(true),
+		}
+		p.AddPackage(pkg) // get the rest of the types
+	}
 }
 
 // ObjectMetaPackages overrides the ObjectMeta in all types

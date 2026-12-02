@@ -184,6 +184,12 @@ spec:
                 example: forty-two
                 title: DefaultedString
                 type: string
+              definedRawJSON:
+                description: |-
+                  This tests that a type defined from json.RawMessage is a base64 string,
+                  because it does not inherit MarshalJSON (issue #637).
+                format: byte
+                type: string
               doubleDefaultedString:
                 default: kubebuilder-default
                 description: This tests that kubebuilder defaulting takes precedence.
@@ -382,6 +388,11 @@ spec:
                   was used through an alias type.
                 type: string
               fromPointer:
+                type: string
+              grantedScopes:
+                description: 'This tests the same for an alias of that named list
+                  (issue #1500).'
+                maxLength: 16
                 type: string
               hosts:
                 description: This tests string slice item validation.
@@ -10496,6 +10507,11 @@ spec:
                   foo:
                     type: string
                 type: object
+              namedByteSlice:
+                description: 'This tests that a named []byte is a base64 string, like
+                  []byte (issue #1500).'
+                format: byte
+                type: string
               nestedMap:
                 additionalProperties:
                   additionalProperties:
@@ -10608,11 +10624,52 @@ spec:
                   type: string
                 description: This tests pointers are allowed as map values.
                 type: object
+              rawJSONAtomic:
+                description: 'This tests that a json.RawMessage object can be atomic
+                  for Server-Side Apply (issue #637).'
+                type: object
+                x-kubernetes-map-type: atomic
+                x-kubernetes-preserve-unknown-fields: true
+              rawJSONList:
+                description: 'This tests a list of json.RawMessage (issue #637).'
+                items:
+                  x-kubernetes-preserve-unknown-fields: true
+                type: array
+              rawJSONMap:
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
+                description: 'This tests a map of json.RawMessage (issue #637).'
+                type: object
+              rawJSONObject:
+                description: 'This tests that json.RawMessage can be limited to a
+                  JSON object (issue #637).'
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              rawJSONPointer:
+                description: 'This tests the same for a pointer to json.RawMessage
+                  (issue #637).'
+                x-kubernetes-preserve-unknown-fields: true
+              rawJSONPreserved:
+                description: 'This tests that the pruning marker does not change json.RawMessage
+                  (issue #637).'
+                x-kubernetes-preserve-unknown-fields: true
+              rawJSONValue:
+                description: 'This tests the same for jsontext.Value (issue #637).'
+                x-kubernetes-preserve-unknown-fields: true
+              rawMessage:
+                description: 'This tests that json.RawMessage holds any JSON value
+                  (issue #637).'
+                x-kubernetes-preserve-unknown-fields: true
               schedule:
                 description: The schedule in Cron format, see https://en.wikipedia.org/wiki/Cron.
                 type: string
               schemaless:
                 description: This tests that the schemaless marker works
+                type: string
+              scopes:
+                description: 'This tests that a named list with text marshalling is
+                  a string (issue #1500).'
+                maxLength: 16
                 type: string
               selectableFieldString:
                 description: This tests that selectable field.
