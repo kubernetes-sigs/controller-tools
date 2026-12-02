@@ -158,6 +158,57 @@ var _ = Describe("CRD Generation From Parsing to CustomResourceDefinition", func
 			It("should successfully generate the CronJob CRD", func() {
 				assertCRD(pkgs[0], "CronJob", "testdata.kubebuilder.io_cronjobs.yaml")
 			})
+			It("should generate json.RawMessage fields as any JSON value, not as base64 strings", func() {
+				groupKind := schema.GroupKind{Group: "testdata.kubebuilder.io", Kind: "CronJob"}
+				parser.NeedCRDFor(groupKind, nil)
+
+				By("checking that no errors occurred")
+				Expect(packageErrors(pkgs[0], packages.TypeError)).NotTo(HaveOccurred())
+
+				Expect(parser.CustomResourceDefinitions).To(HaveKey(groupKind))
+				version := parser.CustomResourceDefinitions[groupKind].Spec.Versions[0]
+				Expect(version.Name).To(Equal("v1"))
+				spec := version.Schema.OpenAPIV3Schema.Properties["spec"]
+				anyJSON := apiextensionsv1.JSONSchemaProps{XPreserveUnknownFields: new(true)}
+
+				By("checking the fields without a type marker")
+				for _, field := range []string{"rawMessage", "rawJSONValue", "rawJSONPointer", "rawJSONPreserved"} {
+					Expect(spec.Properties).To(HaveKey(field))
+					prop := spec.Properties[field]
+					Expect(prop.Type).To(BeEmpty(), field)
+					Expect(prop.Format).To(BeEmpty(), field)
+					Expect(prop.XPreserveUnknownFields).To(HaveValue(BeTrue()), field)
+				}
+
+				By("checking the fields with the Type=object marker")
+				object := spec.Properties["rawJSONObject"]
+				Expect(object.Type).To(Equal("object"))
+				Expect(object.Format).To(BeEmpty())
+				Expect(object.XPreserveUnknownFields).To(HaveValue(BeTrue()))
+				atomic := spec.Properties["rawJSONAtomic"]
+				Expect(atomic.Type).To(Equal("object"))
+				Expect(atomic.XMapType).To(HaveValue(Equal("atomic")))
+				Expect(atomic.XPreserveUnknownFields).To(HaveValue(BeTrue()))
+
+				By("checking the list and the map of raw messages")
+				list := spec.Properties["rawJSONList"]
+				Expect(list.Type).To(Equal("array"))
+				Expect(list.Items).NotTo(BeNil())
+				Expect(list.Items.Schema).To(HaveValue(Equal(anyJSON)))
+				rawMap := spec.Properties["rawJSONMap"]
+				Expect(rawMap.Type).To(Equal("object"))
+				Expect(rawMap.AdditionalProperties).NotTo(BeNil())
+				Expect(rawMap.AdditionalProperties.Schema).To(HaveValue(Equal(anyJSON)))
+
+				By("checking that byte slices without MarshalJSON are still base64 strings")
+				for _, field := range []string{"namedByteSlice", "definedRawJSON"} {
+					Expect(spec.Properties).To(HaveKey(field))
+					prop := spec.Properties[field]
+					Expect(prop.Type).To(Equal("string"), field)
+					Expect(prop.Format).To(Equal("byte"), field)
+					Expect(prop.XPreserveUnknownFields).To(BeNil(), field)
+				}
+			})
 		})
 
 		Context("Job API", func() {
@@ -351,6 +402,20 @@ var _ = Describe("CRD Generation From Parsing to CustomResourceDefinition", func
 				Expect(aliases.Items).NotTo(BeNil())
 				Expect(aliases.Items.Schema.MaxLength).To(BeNil())
 			})
+			It("should keep the list type of a field of a recursive named list", func() {
+				groupKind := schema.GroupKind{Kind: "Route", Group: "testdata.kubebuilder.io"}
+				parser.NeedCRDFor(groupKind, nil)
+				Expect(packageErrors(pkgs[0], packages.TypeError)).NotTo(HaveOccurred())
+
+				Expect(parser.CustomResourceDefinitions).To(HaveKey(groupKind))
+				spec := parser.CustomResourceDefinitions[groupKind].Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"]
+				rules := spec.Properties["rules"]
+				Expect(rules.Type).To(Equal("array"))
+				Expect(rules.Items).NotTo(BeNil())
+				nested := rules.Items.Schema.Properties["rules"]
+				Expect(nested.Type).To(Equal("array"))
+				Expect(nested.XListType).To(HaveValue(Equal("atomic")))
+			})
 		})
 
 		Context("Extension API with a list marker on a json.RawMessage field", func() {
@@ -358,8 +423,8 @@ var _ = Describe("CRD Generation From Parsing to CustomResourceDefinition", func
 				pkgPaths = []string{"./rawmessage_error"}
 				expPkgLen = 1
 			})
-			It("should reject the list marker because json.RawMessage is a string", func() {
-				assertError(pkgs[0], "Extension", "must apply listType to an array, found string")
+			It("should reject the list marker because json.RawMessage is not a list", func() {
+				assertError(pkgs[0], "Extension", "must apply listType to an array")
 			})
 		})
 

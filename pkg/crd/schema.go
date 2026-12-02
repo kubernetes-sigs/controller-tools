@@ -184,6 +184,13 @@ func infoToSchema(ctx *schemaContext) *apiextensionsv1.JSONSchemaProps {
 				ctx.pkg.AddError(loader.ErrFromNode(err, ctx.info.RawSpec.Type))
 			}
 			return schema
+
+		// A type defined from json.RawMessage does not inherit MarshalJSON, so
+		// it is a base64 string, like any other byte slice.
+		case !ctx.info.RawSpec.Assign.IsValid() && isAnyJSON(ctx.pkg.TypesInfo.TypeOf(ctx.info.RawSpec.Type)):
+			schema := &apiextensionsv1.JSONSchemaProps{Type: "string", Format: "byte", Description: ctx.info.Doc}
+			applyMarkers(ctx, ctx.info.Markers, schema, ctx.info.RawSpec.Type)
+			return schema
 		}
 	}
 	return typeToSchema(ctx, ctx.info.RawSpec.Type)
@@ -420,7 +427,7 @@ func localNamedToSchema(ctx *schemaContext, ident *ast.Ident) *apiextensionsv1.J
 			pkgPath = ""
 		}
 		namedSchema := ctx.requestSchemaWithPkg(pkgPath, typeNameInfo.Name(), pkg)
-		return refToSchema(namedSchema, TypeRefLink(pkgPath, typeNameInfo.Name()))
+		return refToSchema(namedSchema, typeInfo.(types.Type), TypeRefLink(pkgPath, typeNameInfo.Name()))
 	default:
 		ctx.pkg.AddError(loader.ErrFromNode(fmt.Errorf("unsupported type %T for identifier %s", typeInfo, ident.Name), ident))
 		return &apiextensionsv1.JSONSchemaProps{}
@@ -443,19 +450,27 @@ func namedToSchema(ctx *schemaContext, named *ast.SelectorExpr) *apiextensionsv1
 	typesPkg := typeNameInfo.Pkg()
 	nonVendorPath := loader.NonVendorPath(typesPkg.Path())
 	namedSchema := ctx.requestSchemaWithPkg(nonVendorPath, typeNameInfo.Name(), typesPkg)
-	return refToSchema(namedSchema, TypeRefLink(nonVendorPath, typeNameInfo.Name()))
+	return refToSchema(namedSchema, typeInfoRaw, TypeRefLink(nonVendorPath, typeNameInfo.Name()))
 }
 
 // refToSchema returns a $ref to a named type, with the type and format of the
 // named type's schema. Field markers like +listType need the type, and it must
-// match the named type when the $ref is flattened.
-func refToSchema(namedSchema *apiextensionsv1.JSONSchemaProps, link string) *apiextensionsv1.JSONSchemaProps {
+// match the named type when the $ref is flattened. A recursive named type has
+// no schema yet, so its list or map type comes from the Go type.
+func refToSchema(namedSchema *apiextensionsv1.JSONSchemaProps, namedType types.Type, link string) *apiextensionsv1.JSONSchemaProps {
 	props := &apiextensionsv1.JSONSchemaProps{
 		Ref: &link,
 	}
 	if namedSchema != nil {
 		props.Type = namedSchema.Type
 		props.Format = namedSchema.Format
+		return props
+	}
+	switch namedType.Underlying().(type) {
+	case *types.Slice:
+		props.Type = arrayType
+	case *types.Map:
+		props.Type = objectType
 	}
 	return props
 }

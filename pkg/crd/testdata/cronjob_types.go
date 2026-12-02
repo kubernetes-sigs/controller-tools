@@ -26,6 +26,7 @@ package cronjob
 import (
 	"encoding"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -87,9 +88,47 @@ type CronJobSpec struct {
 	// This tests byte slice schema generation.
 	BinaryName []byte `json:"binaryName"`
 
-	// This tests that json.RawMessage is a base64 string, like []byte (issue #1500).
+	// This tests that json.RawMessage holds any JSON value (issue #637).
 	// +optional
 	RawMessage json.RawMessage `json:"rawMessage,omitempty"`
+
+	// This tests the same for jsontext.Value (issue #637).
+	// +optional
+	RawJSONValue jsontext.Value `json:"rawJSONValue,omitempty"`
+
+	// This tests the same for a pointer to json.RawMessage (issue #637).
+	// +optional
+	RawJSONPointer *json.RawMessage `json:"rawJSONPointer,omitempty"`
+
+	// This tests that the pruning marker does not change json.RawMessage (issue #637).
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +optional
+	RawJSONPreserved json.RawMessage `json:"rawJSONPreserved,omitempty"`
+
+	// This tests that json.RawMessage can be limited to a JSON object (issue #637).
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +kubebuilder:validation:Type=object
+	// +optional
+	RawJSONObject json.RawMessage `json:"rawJSONObject,omitempty"`
+
+	// This tests that a json.RawMessage object can be atomic for Server-Side Apply (issue #637).
+	// +kubebuilder:validation:Type=object
+	// +mapType=atomic
+	// +optional
+	RawJSONAtomic json.RawMessage `json:"rawJSONAtomic,omitempty"`
+
+	// This tests a list of json.RawMessage (issue #637).
+	// +optional
+	RawJSONList []json.RawMessage `json:"rawJSONList,omitempty"`
+
+	// This tests a map of json.RawMessage (issue #637).
+	// +optional
+	RawJSONMap map[string]json.RawMessage `json:"rawJSONMap,omitempty"`
+
+	// This tests that a type defined from json.RawMessage is a base64 string,
+	// because it does not inherit MarshalJSON (issue #637).
+	// +optional
+	DefinedRawJSON DefinedRawJSON `json:"definedRawJSON,omitempty"`
 
 	// This tests that a named []byte is a base64 string, like []byte (issue #1500).
 	// +optional
@@ -689,6 +728,9 @@ type MapWithoutMarker map[string][]byte
 
 // NamedByteSlice is a named []byte.
 type NamedByteSlice []byte
+
+// DefinedRawJSON does not inherit MarshalJSON from json.RawMessage.
+type DefinedRawJSON json.RawMessage
 
 // Scopes is written as text, like "read,write".
 // +kubebuilder:validation:MaxLength=16

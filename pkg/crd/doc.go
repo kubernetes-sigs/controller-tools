@@ -46,6 +46,14 @@ limitations under the License.
 // have validation markers attached.  Those specific types have overrides
 // listed in KnownPackages that can be added as overrides to any parser.
 //
+// The same applies to json.RawMessage and jsontext.Value from the Go standard
+// library.  They hold a JSON value of any type, so their schema sets
+// x-kubernetes-preserve-unknown-fields and no type.  To accept only objects,
+// add the +kubebuilder:validation:Type=object marker to the field.  Also add
+// +mapType=atomic to make Server-Side Apply replace the object as a whole.
+// In a list of these values, use +listType=set only when the values are
+// strings, numbers or booleans.  Server-Side Apply rejects objects in a set.
+//
 // # Flattening
 //
 // Once schemata are generated, they can be used directly by external tooling

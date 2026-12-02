@@ -15,7 +15,7 @@ limitations under the License.
 */
 
 // Package rawmessage_error has a list marker on a json.RawMessage field. The
-// field is a string, so the marker is an error.
+// field is not a list, so the marker is an error.
 //
 // +groupName=testdata.kubebuilder.io
 // +versionName=v1
@@ -36,7 +36,7 @@ type Extension struct {
 }
 
 type ExtensionSpec struct {
-	// Config is a string, so +listType is an error.
+	// Config is not a list, so +listType is an error.
 	// +listType=set
 	Config json.RawMessage `json:"config"`
 }
