@@ -255,6 +255,18 @@ type CronJobSpec struct {
 	// +listMapKey=secondary
 	ListTypeFromTypeAndField NestedAssociativeList `json:"listTypeFromTypeAndField"`
 
+	// This tests that a field can make a map list atomic. The map keys of the
+	// named list must be dropped.
+	// +listType=atomic
+	// +optional
+	AtomicFromMapList NestedAssociativeList `json:"atomicFromMapList,omitempty"`
+
+	// This tests that a field can make an atomic list a map list.
+	// +listType=map
+	// +listMapKey=name
+	// +optional
+	MapFromAtomicList AtomicAssociativeList `json:"mapFromAtomicList,omitempty"`
+
 	// A map that allows different actors to manage different fields
 	// +mapType=granular
 	MapOfInfo map[string][]byte `json:"mapOfInfo"`
@@ -669,6 +681,9 @@ type ConditionsWithoutMarker []AssociativeType
 // MapWithoutMarker is a type alias to a map without type-level markers.
 // This tests that +mapType can be applied at the field level (issue #988).
 type MapWithoutMarker map[string][]byte
+
+// +listType=atomic
+type AtomicAssociativeList []AssociativeType
 
 // +kubebuilder:validation:MinLength=4
 // This tests that markers that are allowed on both fields and types are applied to types
