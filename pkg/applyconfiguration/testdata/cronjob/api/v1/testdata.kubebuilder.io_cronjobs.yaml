@@ -712,6 +712,12 @@ spec:
                             type: object
                         type: object
                         x-kubernetes-validations:
+                        - fieldPath: '[''schedulingPolicy'']'
+                          message: field cannot be set once created
+                          rule: '!(has(self.schedulingPolicy)) || (has(oldSelf.schedulingPolicy))'
+                        - fieldPath: '[''schedulingPolicy'']'
+                          message: field cannot be cleared once set
+                          rule: '!(has(oldSelf.schedulingPolicy)) || (has(self.schedulingPolicy))'
                         - message: field schedulingConstraints is immutable once set
                           rule: '!has(oldSelf.schedulingConstraints) || has(self.schedulingConstraints)'
                         - message: field disruptionMode is immutable once set
@@ -10123,6 +10129,13 @@ spec:
                     required:
                     - template
                     type: object
+                    x-kubernetes-validations:
+                    - fieldPath: '[''scheduling'']'
+                      message: field cannot be set once created
+                      rule: '!(has(self.scheduling)) || (has(oldSelf.scheduling))'
+                    - fieldPath: '[''scheduling'']'
+                      message: field cannot be cleared once set
+                      rule: '!(has(oldSelf.scheduling)) || (has(self.scheduling))'
                 required:
                 - spec
                 type: object
