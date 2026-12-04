@@ -201,6 +201,33 @@ var _ = Describe("CRD Generation From Parsing to CustomResourceDefinition", func
 			})
 		})
 
+		Context("Update API", func() {
+			BeforeEach(func() {
+				pkgPaths = []string{"./update"}
+				expPkgLen = 1
+			})
+			It("should generate rules for the update marker", func() {
+				assertCRD(pkgs[0], "UpdateType", "testdata.kubebuilder.io_updatetypes.yaml")
+			})
+		})
+
+		Context("Invalid update constraints", func() {
+			BeforeEach(func() {
+				pkgPaths = []string{"./update_error"}
+				expPkgLen = 1
+			})
+			DescribeTable("should report a schema generation error", func(typeName, expectedErr string) {
+				parser.NeedSchemaFor(crd.TypeIdent{Package: pkgs[0], Name: typeName})
+				Expect(packageErrors(pkgs[0])).To(MatchError(ContainSubstring(expectedErr)))
+			},
+				Entry("NoModify on a map", "BadModify", "+k8s:update=NoModify: cannot be applied directly to list or map fields"),
+				Entry("NoUnset on a value struct", "BadPresence", "+k8s:update=NoUnset: cannot be applied to non-pointer struct fields"),
+				Entry("NoAddItem on a scalar", "BadItem", "+k8s:update=NoAddItem: can only be applied to list or map fields"),
+				Entry("NoRemoveItem on an atomic list", "BadTopology", "+k8s:update=NoRemoveItem: list item identity requires listType=set or listType=map with listMapKey"),
+				Entry("NoAddItem on an associative list without keys", "MissingListKeys", "+k8s:update=NoAddItem: listType=map requires at least one listMapKey"),
+			)
+		})
+
 		Context("EmptyObjectDefault API", func() {
 			BeforeEach(func() {
 				pkgPaths = []string{"./emptyobjectdefault/..."}
