@@ -70,6 +70,8 @@ type Parser struct {
 	Checker *loader.TypeChecker
 	// packages marks packages as loaded, to avoid re-loading them.
 	packages map[*loader.Package]struct{}
+	// inProgress marks the types whose schema is being generated.
+	inProgress map[TypeIdent]struct{}
 
 	flattener *Flattener
 
@@ -108,6 +110,9 @@ func (p *Parser) init() {
 	}
 	if p.Types == nil {
 		p.Types = make(map[TypeIdent]*markers.TypeInfo)
+	}
+	if p.inProgress == nil {
+		p.inProgress = make(map[TypeIdent]struct{})
 	}
 	if p.PackageOverrides == nil {
 		p.PackageOverrides = make(map[string]PackageOverride)
@@ -154,8 +159,12 @@ func (p *Parser) LookupType(pkg *loader.Package, name string) *markers.TypeInfo 
 	return p.Types[TypeIdent{Package: pkg, Name: name}]
 }
 
-// schemaFor returns the schema generated for the given type, if any.
+// schemaFor returns the schema generated for the given type, if any. It does
+// not return a schema that is still being generated, as for a recursive type.
 func (p *Parser) schemaFor(typ TypeIdent) (apiextensionsv1.JSONSchemaProps, bool) {
+	if _, inProgress := p.inProgress[typ]; inProgress {
+		return apiextensionsv1.JSONSchemaProps{}, false
+	}
 	schema, known := p.Schemata[typ]
 	return schema, known
 }
@@ -177,6 +186,8 @@ func (p *Parser) NeedSchemaFor(typ TypeIdent) {
 
 	// avoid tripping recursive schemata, like ManagedFields, by adding an empty WIP schema
 	p.Schemata[typ] = apiextensionsv1.JSONSchemaProps{}
+	p.inProgress[typ] = struct{}{}
+	defer delete(p.inProgress, typ)
 
 	schemaCtx := newSchemaContext(typ.Package, p, p.AllowDangerousTypes, p.IgnoreUnexportedFields)
 	ctxForInfo := schemaCtx.ForInfo(info)
