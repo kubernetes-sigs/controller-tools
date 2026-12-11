@@ -78,6 +78,25 @@ spec:
                 - name
                 - secondary
                 x-kubernetes-list-type: map
+              atomicFromMapList:
+                description: |-
+                  This tests that a field can make a map list atomic. The map keys of the
+                  named list must be dropped.
+                items:
+                  properties:
+                    foo:
+                      type: string
+                    name:
+                      type: string
+                    secondary:
+                      type: integer
+                  required:
+                  - foo
+                  - name
+                  - secondary
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
               baz:
                 description: This tests that exported fields are not skipped in the
                   schema generation
@@ -10306,6 +10325,23 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
+              k8sAtomicFromMapList:
+                description: This tests the same with the +k8s markers.
+                items:
+                  properties:
+                    foo:
+                      type: string
+                    name:
+                      type: string
+                    secondary:
+                      type: integer
+                  required:
+                  - foo
+                  - name
+                  - secondary
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
               k8sAtomicList:
                 description: This tests that +k8s:listType=atomic works.
                 items:
@@ -10462,6 +10498,26 @@ spec:
                   type: string
                 minItems: 3
                 type: array
+              mapFromAtomicList:
+                description: This tests that a field can make an atomic list a map
+                  list.
+                items:
+                  properties:
+                    foo:
+                      type: string
+                    name:
+                      type: string
+                    secondary:
+                      type: integer
+                  required:
+                  - foo
+                  - name
+                  - secondary
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               mapOfArraysOfFloats:
                 additionalProperties:
                   items:
