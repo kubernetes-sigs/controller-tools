@@ -267,6 +267,11 @@ type CronJobSpec struct {
 	// +optional
 	MapFromAtomicList AtomicAssociativeList `json:"mapFromAtomicList,omitempty"`
 
+	// This tests the same with the +k8s markers.
+	// +k8s:listType=atomic
+	// +optional
+	K8sAtomicFromMapList K8sAssociativeList `json:"k8sAtomicFromMapList,omitempty"`
+
 	// A map that allows different actors to manage different fields
 	// +mapType=granular
 	MapOfInfo map[string][]byte `json:"mapOfInfo"`
@@ -684,6 +689,10 @@ type MapWithoutMarker map[string][]byte
 
 // +listType=atomic
 type AtomicAssociativeList []AssociativeType
+
+// +k8s:listType=map
+// +k8s:listMapKey=name
+type K8sAssociativeList []AssociativeType
 
 // +kubebuilder:validation:MinLength=4
 // This tests that markers that are allowed on both fields and types are applied to types

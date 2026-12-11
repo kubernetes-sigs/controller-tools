@@ -10325,6 +10325,23 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
+              k8sAtomicFromMapList:
+                description: This tests the same with the +k8s markers.
+                items:
+                  properties:
+                    foo:
+                      type: string
+                    name:
+                      type: string
+                    secondary:
+                      type: integer
+                  required:
+                  - foo
+                  - name
+                  - secondary
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
               k8sAtomicList:
                 description: This tests that +k8s:listType=atomic works.
                 items:
