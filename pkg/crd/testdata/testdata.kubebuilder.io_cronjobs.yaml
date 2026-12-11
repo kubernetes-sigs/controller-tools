@@ -403,6 +403,20 @@ spec:
                 minItems: 1
                 type: array
                 x-kubernetes-list-type: set
+              immutableBranch:
+                description: |-
+                  This tests that markers with the same priority are applied in the same
+                  order on every run. They are sorted by marker name, so the immutable rule
+                  comes before the XValidation rules.
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: field is immutable
+                  rule: self == oldSelf
+                - message: must not start with '-'
+                  rule: '!self.startsWith(''-'')'
+                - message: must not contain ':'
+                  rule: '!self.contains('':'')'
               int32WithValidations:
                 format: int32
                 maximum: 2
@@ -10608,6 +10622,13 @@ spec:
                   type: string
                 description: This tests pointers are allowed as map values.
                 type: object
+              replicasWithTwoMaximums:
+                description: |-
+                  This tests that two maximum markers give the same result on every run.
+                  Markers are applied sorted by name, so the kubebuilder maximum wins.
+                format: int32
+                maximum: 10
+                type: integer
               schedule:
                 description: The schedule in Cron format, see https://en.wikipedia.org/wiki/Cron.
                 type: string
@@ -10804,6 +10825,8 @@ spec:
             - unprunedJSON
             type: object
             x-kubernetes-validations:
+            - message: field immutableBranch is immutable once set
+              rule: '!has(oldSelf.immutableBranch) || has(self.immutableBranch)'
             - fieldPath: .forbiddenInt
               message: forbiddenInt is not allowed
               reason: FieldValueForbidden

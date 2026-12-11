@@ -18,8 +18,11 @@ package schemapatcher
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 	apiextensionsv1 "k8s.io/apiextensions-api/pkg/apis/apiextensions/v1"
@@ -118,7 +121,11 @@ func (g Generator) Generate(ctx *genall.GenerationContext) (result error) {
 			continue
 		}
 
-		for pkg, gv := range parser.GroupVersions {
+		// Go through the packages sorted by path, so the result is the same on every run.
+		for _, pkg := range slices.SortedFunc(maps.Keys(parser.GroupVersions), func(a, b *loader.Package) int {
+			return strings.Compare(a.PkgPath, b.PkgPath)
+		}) {
+			gv := parser.GroupVersions[pkg]
 			if gv.Group != groupKind.Group {
 				continue
 			}

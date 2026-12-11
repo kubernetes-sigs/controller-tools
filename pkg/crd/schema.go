@@ -197,20 +197,21 @@ func applyMarkers(ctx *schemaContext, markerSet markers.MarkerValues, props *api
 	markers := make([]schemaMarkerWithName, 0, len(markerSet))
 	itemsMarkers := make([]schemaMarkerWithName, 0, len(markerSet))
 
-	for markerName, markerValues := range markerSet {
-		for _, markerValue := range markerValues {
-			if schemaMarker, isSchemaMarker := markerValue.(SchemaMarker); isSchemaMarker {
-				if strings.HasPrefix(markerName, crdmarkers.ValidationItemsPrefix) {
-					itemsMarkers = append(itemsMarkers, schemaMarkerWithName{
-						SchemaMarker: schemaMarker,
-						Name:         markerName,
-					})
-				} else {
-					markers = append(markers, schemaMarkerWithName{
-						SchemaMarker: schemaMarker,
-						Name:         markerName,
-					})
-				}
+	// Collect the markers in a fixed order. The stable sort below keeps that
+	// order for markers with the same priority, so the output is the same on
+	// every run.
+	for markerName, markerValue := range markerSet.All() {
+		if schemaMarker, isSchemaMarker := markerValue.(SchemaMarker); isSchemaMarker {
+			if strings.HasPrefix(markerName, crdmarkers.ValidationItemsPrefix) {
+				itemsMarkers = append(itemsMarkers, schemaMarkerWithName{
+					SchemaMarker: schemaMarker,
+					Name:         markerName,
+				})
+			} else {
+				markers = append(markers, schemaMarkerWithName{
+					SchemaMarker: schemaMarker,
+					Name:         markerName,
+				})
 			}
 		}
 	}

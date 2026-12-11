@@ -60,6 +60,11 @@ func (p *Parser) NeedCRDFor(groupKind schema.GroupKind, maxDescLen *int) {
 		}
 		packages = append(packages, pkg)
 	}
+	// Sort the packages, so markers from different versions are applied in the
+	// same order on every run.
+	slices.SortFunc(packages, func(a, b *loader.Package) int {
+		return strings.Compare(a.PkgPath, b.PkgPath)
+	})
 
 	defaultPlural := strings.ToLower(flect.Pluralize(groupKind.Kind))
 	crd := apiextensionsv1.CustomResourceDefinition{
@@ -109,16 +114,14 @@ func (p *Parser) NeedCRDFor(groupKind schema.GroupKind, maxDescLen *int) {
 		}
 		ver := p.GroupVersions[pkg].Version
 
-		for _, markerVals := range typeInfo.Markers {
-			for _, val := range markerVals {
-				if specMarker, isSpecMarker := val.(SpecMarker); isSpecMarker {
-					if err := specMarker.ApplyToCRD(&crd.Spec, ver); err != nil {
-						pkg.AddError(loader.ErrFromNode(err /* an okay guess */, typeInfo.RawSpec))
-					}
-				} else if crdMarker, isCRDMarker := val.(Marker); isCRDMarker {
-					if err := crdMarker.ApplyToCRD(&crd, ver); err != nil {
-						pkg.AddError(loader.ErrFromNode(err /* an okay guess */, typeInfo.RawSpec))
-					}
+		for _, val := range typeInfo.Markers.All() {
+			if specMarker, isSpecMarker := val.(SpecMarker); isSpecMarker {
+				if err := specMarker.ApplyToCRD(&crd.Spec, ver); err != nil {
+					pkg.AddError(loader.ErrFromNode(err /* an okay guess */, typeInfo.RawSpec))
+				}
+			} else if crdMarker, isCRDMarker := val.(Marker); isCRDMarker {
+				if err := crdMarker.ApplyToCRD(&crd, ver); err != nil {
+					pkg.AddError(loader.ErrFromNode(err /* an okay guess */, typeInfo.RawSpec))
 				}
 			}
 		}
