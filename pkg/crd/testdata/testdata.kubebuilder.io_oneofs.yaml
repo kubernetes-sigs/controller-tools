@@ -176,6 +176,43 @@ spec:
                 x-kubernetes-validations:
                 - message: exactly one of the fields in [a b] must be set
                   rule: (has(self.a)?1:0)+(has(self.b)?1:0) == 1
+              typeWithOpenAPIOneOfs:
+                allOf:
+                - oneOf:
+                  - not:
+                      anyOf:
+                      - required:
+                        - a
+                      - required:
+                        - b
+                  - required:
+                    - a
+                  - required:
+                    - b
+                - oneOf:
+                  - required:
+                    - c
+                  - required:
+                    - d
+                anyOf:
+                - required:
+                  - e
+                - required:
+                  - f
+                properties:
+                  a:
+                    type: string
+                  b:
+                    type: string
+                  c:
+                    type: string
+                  d:
+                    type: string
+                  e:
+                    type: string
+                  f:
+                    type: string
+                type: object
             type: object
         required:
         - spec
