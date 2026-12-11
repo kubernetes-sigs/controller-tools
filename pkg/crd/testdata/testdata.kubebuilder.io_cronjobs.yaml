@@ -10438,6 +10438,16 @@ spec:
                 - name
                 - secondary
                 x-kubernetes-list-type: map
+              listenAddresses:
+                default:
+                - '::'
+                - 0.0.0.0
+                description: |-
+                  This tests that a list default whose first item is an IPv6 address,
+                  as when a server listens on IPv6 first, stays a list.
+                items:
+                  type: string
+                type: array
               locallyBoundedInteger:
                 description: |-
                   This tests that unmarkered types are handled correctly.

@@ -319,7 +319,7 @@ func guessType(scanner *sc.Scanner, raw string, allowSlice bool) *Argument {
 			var keyVal string // just ignore this
 			(&Argument{Type: StringType}).parseString(subScanner, raw, reflect.Indirect(reflect.ValueOf(&keyVal)), true)
 
-			if token := subScanner.Scan(); token == ':' || hint == '}' {
+			if token := subScanner.Scan(); isMapKeySeparator(token, subRaw) || hint == '}' {
 				// it's got a string followed by a colon -- it's a map
 				// or an empty map in case of {}
 				return &Argument{
@@ -387,6 +387,42 @@ func guessType(scanner *sc.Scanner, raw string, allowSlice bool) *Argument {
 
 	// otherwise assume bare strings
 	return &Argument{Type: StringType}
+}
+
+// isMapKeySeparator reports whether token, read after the first item of the
+// `{...}` value at the start of raw, separates a map key from its value.
+// '::' cannot start an unquoted map key, so an item such as the IPv6 address
+// `::` in `{::,0.0.0.0}` or `::1` in `{fe80::1,::1}` makes a slice.
+// A key with 1 leading ':', such as `:path` in `{:path: /}`, keeps the map.
+func isMapKeySeparator(token rune, raw string) bool {
+	return token == ':' && !hasItemStartingWithDoubleColon(raw)
+}
+
+// hasItemStartingWithDoubleColon reports whether an item of the `{...}` value
+// at the start of raw starts with '::'.  Items of nested values are not checked.
+func hasItemStartingWithDoubleColon(raw string) bool {
+	scanner := parserScanner(raw, func(*sc.Scanner, string) {})
+	depth := 0
+	itemStart := false
+	for tok := scanner.Scan(); tok != sc.EOF; tok = scanner.Scan() {
+		if itemStart && tok == ':' && strings.HasPrefix(raw[scanner.Position.Offset:], "::") {
+			return true
+		}
+		itemStart = false
+		switch tok {
+		case '{':
+			depth++
+			itemStart = depth == 1
+		case '}':
+			depth--
+			if depth == 0 {
+				return false
+			}
+		case ',':
+			itemStart = depth == 1
+		}
+	}
+	return false
 }
 
 // parseString parses either of the two accepted string forms (quoted, or bare tokens).
