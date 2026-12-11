@@ -19,7 +19,9 @@ package markers
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	sc "text/scanner"
@@ -936,7 +938,9 @@ func (d *Definition) Parse(rawMarker string) (any, error) {
 	}
 
 	if d.Strict {
-		for argName, arg := range d.Fields {
+		// Check the arguments sorted by name, so errors come out in the same order on every run.
+		for _, argName := range slices.Sorted(maps.Keys(d.Fields)) {
+			arg := d.Fields[argName]
 			if _, wasSeen := seen[argName]; !wasSeen && !arg.Optional {
 				scanner.Error(scanner, fmt.Sprintf("missing argument %q", argName))
 			}

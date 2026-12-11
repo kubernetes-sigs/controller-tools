@@ -412,6 +412,23 @@ type CronJobSpec struct {
 	// +kubebuilder:validation:XValidation:rule="true"
 	StringWithEvenLength string `json:"stringWithEvenLength,omitempty"`
 
+	// This tests that markers with the same priority are applied in the same
+	// order on every run. They are sorted by marker name, so the immutable rule
+	// comes before the XValidation rules.
+	// +k8s:immutable
+	// +kubebuilder:validation:XValidation:rule="!self.startsWith('-')",message="must not start with '-'"
+	// +kubebuilder:validation:XValidation:rule="!self.contains(':')",message="must not contain ':'"
+	// +kubebuilder:validation:MinLength=1
+	// +optional
+	ImmutableBranch string `json:"immutableBranch,omitempty"`
+
+	// This tests that two maximum markers give the same result on every run.
+	// Markers are applied sorted by name, so the kubebuilder maximum wins.
+	// +kubebuilder:validation:Maximum=10
+	// +k8s:maximum=5
+	// +optional
+	ReplicasWithTwoMaximums *int32 `json:"replicasWithTwoMaximums,omitempty"`
+
 	// Test of the expression-based validation with messageExpression marker.
 	// Due to a bug in the cost calculation we can not include the lenght in the message expression:
 	// https://github.com/kubernetes/kubernetes/issues/124234

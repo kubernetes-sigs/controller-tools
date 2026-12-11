@@ -245,6 +245,40 @@ func Test_Schema_ApplyMarkers(t *testing.T) {
 	g.Expect(invocations).To(gomega.Equal([]string{"0", "applyFirst", "2", "default", "11"}))
 }
 
+// Test_Schema_ApplyMarkersInTheSameOrderOnEveryRun checks that markers with the same
+// priority are applied in the same order every time, so the CRD output does not change.
+func Test_Schema_ApplyMarkersInTheSameOrderOnEveryRun(t *testing.T) {
+	g := gomega.NewWithT(t)
+
+	markerSet := markers.MarkerValues{
+		"kubebuilder:validation:XValidation": []any{
+			crdmarkers.XValidation{Rule: "!self.startsWith('-')", Message: "must not start with '-'"},
+			crdmarkers.XValidation{Rule: "!self.contains(':')", Message: "must not contain ':'"},
+		},
+		"k8s:immutable": []any{crdmarkers.Immutable{}},
+		// Two markers that set the same value: the one applied last wins.
+		"kubebuilder:validation:Maximum": []any{crdmarkers.Maximum(10)},
+		"k8s:maximum":                    []any{crdmarkers.Maximum(5)},
+	}
+
+	// Markers are sorted by name. Repeated markers keep their written order.
+	expectedRules := []string{"self == oldSelf", "!self.startsWith('-')", "!self.contains(':')"}
+
+	// Map iteration order is random, so run it many times.
+	for range 100 {
+		// The type only needs to allow the maximum markers.
+		props := &apiextensionsv1.JSONSchemaProps{Type: "integer"}
+		applyMarkers(&schemaContext{}, markerSet, props, nil)
+
+		rules := make([]string, 0, len(props.XValidations))
+		for _, rule := range props.XValidations {
+			rules = append(rules, rule.Rule)
+		}
+		g.Expect(rules).To(gomega.Equal(expectedRules))
+		g.Expect(props.Maximum).To(gomega.HaveValue(gomega.BeEquivalentTo(10)))
+	}
+}
+
 type defaultPriorityMarker struct {
 	callback func()
 }

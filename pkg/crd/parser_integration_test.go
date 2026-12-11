@@ -158,6 +158,28 @@ var _ = Describe("CRD Generation From Parsing to CustomResourceDefinition", func
 			It("should successfully generate the CronJob CRD", func() {
 				assertCRD(pkgs[0], "CronJob", "testdata.kubebuilder.io_cronjobs.yaml")
 			})
+			It("should generate the same CronJob CRD on every run", func() {
+				groupKind := schema.GroupKind{Group: "testdata.kubebuilder.io", Kind: "CronJob"}
+				parser.NeedCRDFor(groupKind, nil)
+				Expect(packageErrors(pkgs[0], packages.TypeError)).NotTo(HaveOccurred())
+				expected := parser.CustomResourceDefinitions[groupKind]
+
+				By("generating the CRD again with fresh parsers")
+				for range 10 {
+					again := &crd.Parser{
+						Collector:              parser.Collector,
+						Checker:                parser.Checker,
+						IgnoreUnexportedFields: true,
+						AllowDangerousTypes:    true,
+					}
+					crd.AddKnownTypes(again)
+					for _, p := range pkgs {
+						again.NeedPackage(p)
+					}
+					again.NeedCRDFor(groupKind, nil)
+					Expect(again.CustomResourceDefinitions[groupKind]).To(Equal(expected))
+				}
+			})
 		})
 
 		Context("Job API", func() {
@@ -422,6 +444,7 @@ var _ = Describe("CRD Generation From Parsing to CustomResourceDefinition", func
 		By("comparing the two")
 		cmpOpts := cmpopts.EquateEmpty()
 		Expect(cmp.Equal(parser.CustomResourceDefinitions[groupKind], crd, cmpOpts)).To(BeTrue(), "type not as expected, check pkg/crd/testdata/README.md for more details.\n\nDiff:\n\n%s", cmp.Diff(parser.CustomResourceDefinitions[groupKind], crd, cmpOpts))
+
 	})
 
 	It("should skip api internal package", func() {
@@ -491,6 +514,17 @@ var _ = Describe("CRD Generation From Parsing to CustomResourceDefinition", func
 
 		By("fixing top level ObjectMeta on the CRD")
 		crd.FixTopLevelMetadata(parser.CustomResourceDefinitions[groupKind])
+
+		By("generating the CRD again with fresh parsers, since both versions set a different short name")
+		for range 10 {
+			again := &crd.Parser{Collector: parser.Collector, Checker: parser.Checker}
+			crd.AddKnownTypes(again)
+			for _, pkg := range pkgs {
+				again.NeedPackage(pkg)
+			}
+			again.NeedCRDFor(groupKind, nil)
+			Expect(again.CustomResourceDefinitions[groupKind].Spec.Names).To(Equal(parser.CustomResourceDefinitions[groupKind].Spec.Names))
+		}
 
 		By("loading the desired YAML")
 		expectedFile, err := os.ReadFile("testdata.kubebuilder.io_versionedresources.yaml")
