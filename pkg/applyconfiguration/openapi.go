@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	apiextensionsv1 "k8s.io/apiextensions-api/pkg/apis/apiextensions/v1"
@@ -288,35 +289,41 @@ func convertRefs(schema *apiextensionsv1.JSONSchemaProps, contextPkg *loader.Pac
 // preserving any additional extensions (like x-kubernetes-map-type).
 func resolveRefDefinitions(definitions map[string]any) {
 	const refPrefix = "#/definitions/"
-	for key, def := range definitions {
-		defMap, ok := def.(map[string]any)
+	// Go through the definitions in a fixed order and follow each chain of
+	// $refs to its end, so `type A B; type B C` gives the same result every run.
+	for _, key := range slices.Sorted(maps.Keys(definitions)) {
+		resolved, ok := definitions[key].(map[string]any)
 		if !ok {
 			continue
 		}
-		ref, hasRef := defMap["$ref"].(string)
-		if !hasRef {
-			continue
-		}
-		// Resolve the $ref to the target definition.
-		targetKey := strings.TrimPrefix(ref, refPrefix)
-		targetDef, found := definitions[targetKey]
-		if !found {
-			continue
-		}
-		targetMap, ok := targetDef.(map[string]any)
-		if !ok {
-			continue
-		}
-
-		// Copy the target definition and merge any extra extensions
-		// (e.g., x-kubernetes-map-type) from the original.
-		resolved := make(map[string]any, len(targetMap)+len(defMap))
-		maps.Copy(resolved, targetMap)
-		for k, v := range defMap {
-			if k == "$ref" {
-				continue
+		seen := map[string]bool{key: true}
+		for {
+			ref, hasRef := resolved["$ref"].(string)
+			if !hasRef {
+				break
 			}
-			resolved[k] = v
+			targetKey := strings.TrimPrefix(ref, refPrefix)
+			if seen[targetKey] {
+				// The $refs loop back, so stop here.
+				break
+			}
+			seen[targetKey] = true
+			targetMap, ok := definitions[targetKey].(map[string]any)
+			if !ok {
+				break
+			}
+
+			// Copy the target definition and keep any extra extensions
+			// (e.g., x-kubernetes-map-type) from the definition that points to it.
+			next := make(map[string]any, len(targetMap)+len(resolved))
+			maps.Copy(next, targetMap)
+			for k, v := range resolved {
+				if k == "$ref" {
+					continue
+				}
+				next[k] = v
+			}
+			resolved = next
 		}
 		definitions[key] = resolved
 	}

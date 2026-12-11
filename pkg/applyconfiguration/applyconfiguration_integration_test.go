@@ -320,6 +320,36 @@ var _ = Describe("ApplyConfiguration OmitToolVersion", func() {
 	})
 })
 
+var _ = Describe("resolveRefDefinitions", func() {
+	It("should resolve a chain of type definitions the same way on every run", func() {
+		// Like `type CronSchedule Schedule` and `type Schedule ScheduleSpec`.
+		newDefinitions := func() map[string]any {
+			return map[string]any{
+				"io.example.v1.CronSchedule": map[string]any{"$ref": "#/definitions/io.example.v1.Schedule", "x-kubernetes-map-type": "atomic"},
+				"io.example.v1.Schedule":     map[string]any{"$ref": "#/definitions/io.example.v1.ScheduleSpec"},
+				"io.example.v1.ScheduleSpec": map[string]any{"type": "object"},
+			}
+		}
+
+		// Map iteration order is random, so run it many times.
+		for range 50 {
+			definitions := newDefinitions()
+			resolveRefDefinitions(definitions)
+			Expect(definitions["io.example.v1.CronSchedule"]).To(Equal(map[string]any{"type": "object", "x-kubernetes-map-type": "atomic"}))
+			Expect(definitions["io.example.v1.Schedule"]).To(Equal(map[string]any{"type": "object"}))
+		}
+	})
+
+	It("should stop when type definitions point to each other", func() {
+		definitions := map[string]any{
+			"io.example.v1.Primary":   map[string]any{"$ref": "#/definitions/io.example.v1.Secondary"},
+			"io.example.v1.Secondary": map[string]any{"$ref": "#/definitions/io.example.v1.Primary"},
+		}
+		resolveRefDefinitions(definitions)
+		Expect(definitions).To(HaveLen(2))
+	})
+})
+
 func replaceOutputPkgMarker(dir string, newOutputPackage string) error {
 	f, err := os.Open(filepath.Join(dir, "groupversion_info.go"))
 	if err != nil {
