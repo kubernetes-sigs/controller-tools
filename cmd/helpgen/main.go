@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"fmt"
 	"go/format"
+	"go/token"
 	"io"
 	"os"
 	"slices"
@@ -147,6 +148,10 @@ func (g Generator) Generate(ctx *genall.GenerationContext) error {
 			outContent := new(bytes.Buffer)
 
 			for _, field := range info.Fields {
+				// Unexported fields are not marker arguments, so they get no help.
+				if !token.IsExported(field.Name) {
+					continue
+				}
 				summary, details := godocToDetails(field.Name, field.Doc)
 				fmt.Fprintf(outContent, "%[1]q: {\nSummary: %[2]q,\n Details: %[3]q,\n},\n", field.Name, summary, details)
 			}

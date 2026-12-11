@@ -23,6 +23,7 @@ import (
 	"go/token"
 	"go/types"
 	"math"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -468,6 +469,12 @@ type Nullable struct{}
 type Default struct {
 	// Value is the default value. It can be any value valid for the field type.
 	Value any
+
+	// rawValue is the marker value as written, such as `{a:1,b:2}`.
+	rawValue string
+
+	// parseErr is the error from parsing rawValue without the field type.
+	parseErr error
 }
 
 // Title sets the title for this field.
@@ -568,6 +575,12 @@ type KubernetesDefault struct {
 type Example struct {
 	// Value is the example value to be shown in API documentation.
 	Value any
+
+	// rawValue is the marker value as written, such as `{a:1,b:2}`.
+	rawValue string
+
+	// parseErr is the error from parsing rawValue without the field type.
+	parseErr error
 }
 
 // XPreserveUnknownFields stops the apiserver from pruning fields which are not specified.
@@ -957,9 +970,26 @@ func (m Nullable) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSON
 	return nil
 }
 
+// ParseMarker parses the value and keeps the raw text. When a `{...}` value
+// fails to parse, the error is kept, because ApplyToSchema may still parse it
+// with the field type.
+func (m *Default) ParseMarker(_, anonymousName, rawValue string) error {
+	value, err := parseAnyValue(anonymousName, rawValue)
+	m.Value, m.rawValue = value, rawValue
+	if err != nil && strings.HasPrefix(strings.TrimSpace(rawValue), "{") {
+		m.parseErr = err
+		return nil
+	}
+	return err
+}
+
 // ApplyToSchema defaults are only valid CRDs created with the v1 API
 func (m Default) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
-	marshalledDefault, err := json.Marshal(m.Value)
+	value, err := parseByFieldType(m.Value, m.rawValue, m.parseErr, ctx)
+	if err != nil {
+		return err
+	}
+	marshalledDefault, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
@@ -1016,12 +1046,251 @@ func (m KubernetesDefault) ApplyPriority() ApplyPriority {
 	return 9
 }
 
+// ParseMarker parses the value and keeps the raw text. When a `{...}` value
+// fails to parse, the error is kept, because ApplyToSchema may still parse it
+// with the field type.
+func (m *Example) ParseMarker(_, anonymousName, rawValue string) error {
+	value, err := parseAnyValue(anonymousName, rawValue)
+	m.Value, m.rawValue = value, rawValue
+	if err != nil && strings.HasPrefix(strings.TrimSpace(rawValue), "{") {
+		m.parseErr = err
+		return nil
+	}
+	return err
+}
+
 func (m Example) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
-	marshalledExample, err := json.Marshal(m.Value)
+	value, err := parseByFieldType(m.Value, m.rawValue, m.parseErr, ctx)
+	if err != nil {
+		return err
+	}
+	marshalledExample, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
 	schema.Example = &apiextensionsv1.JSON{Raw: marshalledExample}
+	return nil
+}
+
+// parseAnyValue parses rawValue the same way as any other marker value.
+func parseAnyValue(markerName, rawValue string) (any, error) {
+	definition, err := markers.MakeAnyTypeDefinition(markerName, markers.DescribesField, struct{ Value any }{})
+	if err != nil {
+		return nil, err
+	}
+	parsed, err := definition.Parse("+" + markerName + "=" + rawValue)
+	if err != nil {
+		return nil, err
+	}
+	return parsed.(struct{ Value any }).Value, nil
+}
+
+// parseByFieldType parses rawValue again using the field type, when the first
+// parse does not match it. For example, on a []string field,
+// `{kafka-0.kafka:9092,kafka-1.kafka:9092}` parses as a map, so it is parsed
+// again as the list ["kafka-0.kafka:9092", "kafka-1.kafka:9092"]. On a struct
+// field, each property is parsed using the type of its field. In all other
+// cases, value and parseErr are returned as they are.
+func parseByFieldType(value any, rawValue string, parseErr error, ctx *SchemaContext) (any, error) {
+	if ctx == nil || ctx.FieldType == nil || hasOwnJSON(ctx.FieldType) {
+		return value, parseErr
+	}
+	if structFields := structType(ctx.FieldType); structFields != nil {
+		if rawItems, isObject := splitObjectItems(rawValue); isObject {
+			return parseStructProperties(value, rawItems, parseErr, structFields, ctx)
+		}
+	}
+	listType := stringListType(ctx.FieldType)
+	if listType == nil || (parseErr == nil && !hasMapWhereListExpected(value, listType)) {
+		return value, parseErr
+	}
+	definition, err := markers.MakeDefinition("value", markers.DescribesField, reflect.Zero(listType).Interface())
+	if err != nil {
+		return nil, err
+	}
+	if parsed, err := definition.Parse("+value=" + rawValue); err == nil {
+		return parsed, nil
+	}
+	return value, parseErr
+}
+
+// stringListType returns []string for a list of strings, map[string][]string
+// for a map of them, and so on. For any other type, it returns nil.
+func stringListType(fieldType types.Type) reflect.Type {
+	switch underlying := fieldType.Underlying().(type) {
+	case *types.Pointer:
+		return stringListType(underlying.Elem())
+	case *types.Slice:
+		itemType := underlying.Elem()
+		if pointer, isPointer := itemType.(*types.Pointer); isPointer {
+			itemType = pointer.Elem()
+		}
+		if isString(itemType) {
+			return reflect.TypeFor[[]string]()
+		}
+	case *types.Map:
+		if valueType := stringListType(underlying.Elem()); valueType != nil && isString(underlying.Key()) {
+			return reflect.MapOf(reflect.TypeFor[string](), valueType)
+		}
+	}
+	return nil
+}
+
+// hasOwnJSON reports whether the type has a MarshalJSON or UnmarshalJSON
+// method. Such a type defines its own JSON form, so its value is not parsed
+// again.
+func hasOwnJSON(goType types.Type) bool {
+	if pointer, isPointer := goType.(*types.Pointer); isPointer {
+		goType = pointer.Elem()
+	}
+	if _, isNamed := types.Unalias(goType).(*types.Named); !isNamed {
+		return false
+	}
+	for _, methodName := range []string{"MarshalJSON", "UnmarshalJSON"} {
+		if method, _, _ := types.LookupFieldOrMethod(types.NewPointer(goType), true, nil, methodName); method != nil {
+			if _, isFunc := method.(*types.Func); isFunc {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isString reports whether the type is a string, or a type based on string.
+func isString(goType types.Type) bool {
+	basic, isBasic := goType.Underlying().(*types.Basic)
+	return isBasic && basic.Info()&types.IsString != 0
+}
+
+// hasMapWhereListExpected reports whether value has a map where listType
+// expects a list.
+func hasMapWhereListExpected(value any, listType reflect.Type) bool {
+	valueMap, isMap := value.(map[string]any)
+	if !isMap || len(valueMap) == 0 {
+		return false
+	}
+	if listType.Kind() == reflect.Slice {
+		return true
+	}
+	for _, item := range valueMap {
+		if hasMapWhereListExpected(item, listType.Elem()) {
+			return true
+		}
+	}
+	return false
+}
+
+// parseStructProperties parses each property of a struct value using the type
+// of its field. For example, in `{bootstrapServers:{kafka-0.kafka:9092,kafka-1.kafka:9092}}`,
+// bootstrapServers is parsed the same way as on a []string field. If any
+// property fails, value and parseErr are returned as they are.
+func parseStructProperties(value any, rawItems map[string]string, parseErr error, structFields *types.Struct, ctx *SchemaContext) (any, error) {
+	parsedMap, _ := value.(map[string]any)
+	result := make(map[string]any, len(rawItems))
+	for key, rawItem := range rawItems {
+		item, found := parsedMap[key]
+		var itemErr error
+		if parseErr != nil {
+			item, itemErr = parseAnyValue("value", rawItem)
+		} else if !found || len(parsedMap) != len(rawItems) {
+			return value, parseErr
+		}
+		propertyCtx := &SchemaContext{Package: ctx.Package, TypeInfo: ctx.TypeInfo, FieldType: propertyType(structFields, key)}
+		if result[key], itemErr = parseByFieldType(item, rawItem, itemErr, propertyCtx); itemErr != nil {
+			return value, parseErr
+		}
+	}
+	return result, nil
+}
+
+// splitObjectItems splits a `{key: value, ...}` value into the raw text of each
+// value, by key. For example,
+// `{bootstrapServers:{kafka-0.kafka:9092,kafka-1.kafka:9092}, topic: events}`
+// returns {"bootstrapServers": "{kafka-0.kafka:9092,kafka-1.kafka:9092}",
+// "topic": "events"}.
+//
+// Only the first ':' of an item ends the key. A ',' or ':' inside quotes or
+// inside a nested `{...}` is part of the value. It returns false when the text
+// is not an object, such as the list `{a, b}`.
+func splitObjectItems(rawValue string) (map[string]string, bool) {
+	rawValue = strings.TrimSpace(rawValue)
+	if len(rawValue) < 2 || rawValue[0] != '{' || rawValue[len(rawValue)-1] != '}' {
+		return nil, false
+	}
+	items := map[string]string{}
+	var (
+		key          string
+		itemStart    = 1       // where the current key or value starts
+		nesting      = 0       // how many nested `{...}` we are in
+		openQuote    = byte(0) // the quote we are in, or 0
+		readingValue = false   // whether we are past the key of the current item
+	)
+	closingBrace := len(rawValue) - 1
+	for i := 1; i <= closingBrace; i++ {
+		char := rawValue[i]
+		switch {
+		case openQuote != 0:
+			// Inside quotes, only the closing quote matters. `\"` does not close.
+			if char == '\\' && openQuote == '"' {
+				i++
+			} else if char == openQuote {
+				openQuote = 0
+			}
+		case char == '"' || char == '`':
+			openQuote = char
+		case char == '{':
+			nesting++
+		case char == '}' && i < closingBrace:
+			nesting--
+		case nesting > 0:
+			// Inside a nested `{...}`, every character is part of the value.
+		case char == ':' && !readingValue:
+			key = strings.TrimSpace(rawValue[itemStart:i])
+			if unquoted, err := strconv.Unquote(key); err == nil {
+				key = unquoted
+			}
+			itemStart, readingValue = i+1, true
+		case char == ',' || i == closingBrace:
+			if !readingValue {
+				// An item with no key: this is a list, not an object.
+				return nil, false
+			}
+			items[key] = strings.TrimSpace(rawValue[itemStart:i])
+			itemStart, readingValue = i+1, false
+		}
+	}
+	return items, openQuote == 0 && nesting == 0
+}
+
+// structType returns the struct the type is, or points to. For any other type,
+// it returns nil.
+func structType(goType types.Type) *types.Struct {
+	if pointer, isPointer := goType.Underlying().(*types.Pointer); isPointer {
+		goType = pointer.Elem()
+	}
+	structFields, _ := goType.Underlying().(*types.Struct)
+	return structFields
+}
+
+// propertyType returns the type of the field whose JSON name is jsonName,
+// also looking into inline fields. It returns nil when there is no such field.
+func propertyType(structFields *types.Struct, jsonName string) types.Type {
+	for i := range structFields.NumFields() {
+		field := structFields.Field(i)
+		tag, hasTag := reflect.StructTag(structFields.Tag(i)).Lookup("json")
+		fieldName, _, _ := strings.Cut(tag, ",")
+		if fieldName == "" && !hasTag && !field.Embedded() {
+			fieldName = field.Name()
+		}
+		if fieldName == jsonName && tag != "-" {
+			return field.Type()
+		}
+		if inline := structType(field.Type()); fieldName == "" && inline != nil {
+			if found := propertyType(inline, jsonName); found != nil {
+				return found
+			}
+		}
+	}
 	return nil
 }
 

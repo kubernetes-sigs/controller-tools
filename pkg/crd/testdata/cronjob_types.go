@@ -159,6 +159,18 @@ type CronJobSpec struct {
 	// +default="forty-two"
 	KubernetesDefaultedString string `json:"kubernetesDefaultedString"`
 
+	// This tests that a list default with a colon in each item, such as Kafka
+	// bootstrap servers, stays a list.
+	// +kubebuilder:default={kafka-0.kafka:9092,kafka-1.kafka:9092}
+	// +optional
+	BootstrapServers []string `json:"bootstrapServers,omitempty"`
+
+	// This tests that a list default that starts with an IPv6 address, such as
+	// DNS nameservers, stays a list.
+	// +kubebuilder:default={2001:4860:4860::8888,8.8.8.8}
+	// +optional
+	Nameservers []string `json:"nameservers,omitempty"`
+
 	// This tests that slice defaulting can be performed.
 	// +default=["a","b"]
 	KubernetesDefaultedSlice []string `json:"kubernetesDefaultedSlice"`
