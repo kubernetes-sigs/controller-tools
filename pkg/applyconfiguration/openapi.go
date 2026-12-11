@@ -38,7 +38,7 @@ import (
 // namedType entries in the structured-merge-diff schema. The definition keys
 // match the convention used by code-generator (via kube-openapi
 // util.ToRESTFriendlyName).
-func (ctx *ObjectGenCtx) buildOpenAPISchema(root *loader.Package, gv schema.GroupVersion, packageMarkerSet bool) (string, error) {
+func (ctx *ObjectGenCtx) buildOpenAPISchema(root *loader.Package, gv schema.GroupVersion, enabledTypes []*markers.TypeInfo) (string, error) {
 	p := &crd.Parser{
 		Collector:              ctx.Collector,
 		Checker:                ctx.Checker,
@@ -68,14 +68,9 @@ func (ctx *ObjectGenCtx) buildOpenAPISchema(root *loader.Package, gv schema.Grou
 	// transitive types. NeedSchemaFor (not NeedFlattenedSchemaFor) preserves
 	// $ref references in the schemas.
 	crdTypeSet := make(map[string]bool)
-	if err := markers.EachType(ctx.Collector, root, func(info *markers.TypeInfo) {
-		if !enabledOnType(info, packageMarkerSet) {
-			return
-		}
+	for _, info := range enabledTypes {
 		crdTypeSet[info.Name] = true
 		p.NeedSchemaFor(crd.TypeIdent{Package: root, Name: info.Name})
-	}); err != nil {
-		return "", err
 	}
 	if len(crdTypeSet) == 0 {
 		return "", nil

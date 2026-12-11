@@ -138,17 +138,16 @@ func enabledOnType(info *markers.TypeInfo, packageMarkerSet bool) bool {
 	return isCRD(info)
 }
 
-// hasOptedInType reports whether at least one type in the package sets the type
-// marker to true. Without a package marker only those types are generated, so
-// packages that opt in nowhere are skipped before group name detection.
-func hasOptedInType(col *markers.Collector, pkg *loader.Package) (bool, error) {
-	found := false
+// enabledTypeInfos returns the types that applyconfiguration generation is
+// enabled for in the package.
+func enabledTypeInfos(col *markers.Collector, pkg *loader.Package, packageMarkerSet bool) ([]*markers.TypeInfo, error) {
+	var enabled []*markers.TypeInfo
 	err := markers.EachType(col, pkg, func(info *markers.TypeInfo) {
-		if typeMarker := info.Markers.Get(enableTypeMarker.Name); typeMarker != nil && typeMarker.(bool) {
-			found = true
+		if enabledOnType(info, packageMarkerSet) {
+			enabled = append(enabled, info)
 		}
 	})
-	return found, err
+	return enabled, err
 }
 
 func outputPkg(col *markers.Collector, pkg *loader.Package) string {
@@ -253,14 +252,12 @@ func (ctx *ObjectGenCtx) generateForPackage(root *loader.Package) error {
 	// Without a package marker the package is only relevant when a type opts in;
 	// skip it otherwise so packages without a group name (cmd/, internal/, ...)
 	// are never routed through group name detection.
-	if !packageMarkerSet {
-		optedIn, err := hasOptedInType(ctx.Collector, root)
-		if err != nil {
-			return err
-		}
-		if !optedIn {
-			return nil
-		}
+	enabledTypes, err := enabledTypeInfos(ctx.Collector, root, packageMarkerSet)
+	if err != nil {
+		return err
+	}
+	if !packageMarkerSet && len(enabledTypes) == 0 {
+		return nil
 	}
 
 	arguments := args.New()
@@ -308,14 +305,10 @@ func (ctx *ObjectGenCtx) generateForPackage(root *loader.Package) error {
 
 	// For each type we think should be generated, make sure it has a genclient
 	// marker else the apply generator will not generate it.
-	if err := markers.EachType(ctx.Collector, root, func(info *markers.TypeInfo) {
-		if !enabledOnType(info, packageMarkerSet) {
-			return
-		}
-
+	for _, info := range enabledTypes {
 		typ, ok := pkg.Types[info.Name]
 		if !ok {
-			return
+			continue
 		}
 
 		comments := sets.NewString(typ.CommentLines...)
@@ -329,11 +322,9 @@ func (ctx *ObjectGenCtx) generateForPackage(root *loader.Package) error {
 		if isCRDClusterScoped(info) && !comments.Has("// +genclient:nonNamespaced") {
 			typ.CommentLines = append(typ.CommentLines, "+genclient:nonNamespaced")
 		}
-	}); err != nil {
-		return err
 	}
 
-	schemaFile, err := ctx.buildOpenAPISchema(root, gv, packageMarkerSet)
+	schemaFile, err := ctx.buildOpenAPISchema(root, gv, enabledTypes)
 	if err != nil {
 		return fmt.Errorf("failed to build OpenAPI schema: %w", err)
 	}

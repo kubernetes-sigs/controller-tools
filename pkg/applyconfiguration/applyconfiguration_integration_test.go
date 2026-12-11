@@ -320,36 +320,10 @@ var _ = Describe("ApplyConfiguration OmitToolVersion", func() {
 	})
 })
 
-var _ = Describe("ApplyConfiguration generation without a package marker", func() {
+var _ = Describe("ApplyConfiguration generation when the package marker does not enable generation", func() {
 	var originalCWD string
 
-	BeforeEach(func() {
-		var tmpDir string
-
-		By("Setting up a temporary directory", func() {
-			var err error
-			tmpDir, err = os.MkdirTemp("", "applyconfiguration-no-package-marker-test")
-			Expect(err).NotTo(HaveOccurred(), "Should be able to create a temporary directory")
-			DeferCleanup(os.RemoveAll, tmpDir)
-
-			Expect(os.CopyFS(tmpDir, os.DirFS(cronjobDir))).To(Succeed(), "Should be able to copy source files")
-			Expect(os.RemoveAll(filepath.Join(tmpDir, "api/v1", applyConfigurationDir))).To(Succeed(), "Should be able to remove generated file from temp directory")
-			Expect(removePackageEnableMarker(filepath.Join(tmpDir, "api/v1"))).To(Succeed(), "Should be able to remove the package marker")
-		})
-
-		By("Switching into testdata to appease go modules", func() {
-			cwd, err := os.Getwd()
-			Expect(err).NotTo(HaveOccurred())
-
-			originalCWD = cwd
-
-			// Cleanups run last-in-first-out, so the working directory is restored before the temporary directory is removed.
-			DeferCleanup(os.Chdir, originalCWD)
-			Expect(os.Chdir(tmpDir)).To(Succeed()) // go modules are directory-sensitive
-		})
-	})
-
-	It("should generate the types that set the type marker and skip packages without a group name", func() {
+	runGenerator := func() {
 		output := make(outputToMap)
 
 		By("Initializing the runtime")
@@ -367,14 +341,61 @@ var _ = Describe("ApplyConfiguration generation without a package marker", func(
 
 		By("Running the generator")
 		Expect(rt.Run()).To(BeFalse(), "Generator should run without errors")
+	}
+
+	BeforeEach(func() {
+		var tmpDir string
+
+		By("Setting up a temporary directory", func() {
+			var err error
+			tmpDir, err = os.MkdirTemp("", "applyconfiguration-no-package-marker-test")
+			Expect(err).NotTo(HaveOccurred(), "Should be able to create a temporary directory")
+			DeferCleanup(os.RemoveAll, tmpDir)
+
+			Expect(os.CopyFS(tmpDir, os.DirFS(cronjobDir))).To(Succeed(), "Should be able to copy source files")
+			Expect(os.RemoveAll(filepath.Join(tmpDir, "api/v1", applyConfigurationDir))).To(Succeed(), "Should be able to remove generated file from temp directory")
+		})
+
+		By("Switching into testdata to appease go modules", func() {
+			cwd, err := os.Getwd()
+			Expect(err).NotTo(HaveOccurred())
+
+			originalCWD = cwd
+
+			// Cleanups run last-in-first-out, so the working directory is restored before the temporary directory is removed.
+			DeferCleanup(os.Chdir, originalCWD)
+			Expect(os.Chdir(tmpDir)).To(Succeed()) // go modules are directory-sensitive
+		})
+	})
+
+	It("should generate the types that set the type marker and skip packages without a group name", func() {
+		By("Removing the package marker")
+		Expect(setPackageEnableMarker("./api/v1", "")).To(Succeed())
+
+		runGenerator()
 
 		generatedDir := filepath.Join("api/v1", applyConfigurationDir, "api/v1")
 
-		_, err = os.Stat(filepath.Join(generatedDir, "nomarkerjob.go"))
+		_, err := os.Stat(filepath.Join(generatedDir, "nomarkerjob.go"))
 		Expect(err).NotTo(HaveOccurred(), "NoMarkerJob opts in with the type marker and should be generated")
 
 		_, err = os.Stat(filepath.Join(generatedDir, "cronjob.go"))
 		Expect(os.IsNotExist(err)).To(BeTrue(), "CronJob does not opt in with the type marker and should not be generated")
+	})
+
+	It("should not generate anything when the package disables generation and a type enables it", func() {
+		By("Disabling generation at the package level")
+		Expect(setPackageEnableMarker("./api/v1", "false")).To(Succeed())
+
+		runGenerator()
+
+		generatedDir := filepath.Join("api/v1", applyConfigurationDir, "api/v1")
+
+		_, err := os.Stat(filepath.Join(generatedDir, "nomarkerjob.go"))
+		Expect(os.IsNotExist(err)).To(BeTrue(), "NoMarkerJob sets the type marker but the package disables generation")
+
+		_, err = os.Stat(filepath.Join(generatedDir, "cronjob.go"))
+		Expect(os.IsNotExist(err)).To(BeTrue(), "CronJob should not be generated when the package disables generation")
 	})
 })
 
@@ -399,7 +420,9 @@ func replaceOutputPkgMarker(dir string, newOutputPackage string) error {
 	return nil
 }
 
-func removePackageEnableMarker(dir string) error {
+// setPackageEnableMarker replaces the package-level applyconfiguration marker
+// with the given value, or removes it when value is empty.
+func setPackageEnableMarker(dir, value string) error {
 	path := filepath.Join(dir, "groupversion_info.go")
 
 	data, err := os.ReadFile(path)
@@ -407,7 +430,14 @@ func removePackageEnableMarker(dir string) error {
 		return fmt.Errorf("error reading groupversion_info.go: %w", err)
 	}
 
-	newData := strings.Replace(string(data), "// +kubebuilder:ac:generate=true\n", "", 1)
+	replacement := ""
+	if value != "" {
+		replacement = fmt.Sprintf("// +kubebuilder:ac:generate=%s\n", value)
+	}
+	newData := strings.Replace(string(data), "// +kubebuilder:ac:generate=true\n", replacement, 1)
+	if newData == string(data) {
+		return fmt.Errorf("package enable marker not found in %s", path)
+	}
 
 	if err := os.WriteFile(path, []byte(newData), 0644); err != nil {
 		return fmt.Errorf("error writing groupversion_info.go: %w", err)
