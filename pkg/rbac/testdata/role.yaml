@@ -6,9 +6,16 @@ metadata:
 rules:
 - nonResourceURLs:
   - /another/url-to-duplicate
+  - /merge-verbs1
+  - /merge-verbs2
   - /url-to-duplicate
   verbs:
   - get
+- nonResourceURLs:
+  - /merge-verbs1
+  - /merge-verbs2
+  verbs:
+  - list
 - apiGroups:
   - ""
   resources:
@@ -106,6 +113,14 @@ rules:
   - deduplicate-verbs
   resources:
   - some
+  verbs:
+  - get
+  - list
+- apiGroups:
+  - merge-verbs1
+  - merge-verbs2
+  resources:
+  - foo
   verbs:
   - get
   - list
