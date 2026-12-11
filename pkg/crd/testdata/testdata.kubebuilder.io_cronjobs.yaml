@@ -86,6 +86,16 @@ spec:
                 description: This tests byte slice schema generation.
                 format: byte
                 type: string
+              bootstrapServers:
+                default:
+                - kafka-0.kafka:9092
+                - kafka-1.kafka:9092
+                description: |-
+                  This tests that a list default with a colon in each item, such as Kafka
+                  bootstrap servers, stays a list.
+                items:
+                  type: string
+                type: array
               byteSliceData:
                 additionalProperties:
                   format: byte
@@ -10496,6 +10506,16 @@ spec:
                   foo:
                     type: string
                 type: object
+              nameservers:
+                default:
+                - 2001:4860:4860::8888
+                - 8.8.8.8
+                description: |-
+                  This tests that a list default that starts with an IPv6 address, such as
+                  DNS nameservers, stays a list.
+                items:
+                  type: string
+                type: array
               nestedMap:
                 additionalProperties:
                   additionalProperties:
