@@ -224,21 +224,8 @@ func declarativeValidationMarkerHelp(help *markers.DefinitionHelp, oldName, newN
 	return &result
 }
 
-// stripCommentIfDeclarativeValidationMarker strips trailing '#' comments from
-// declarative validation markers, matching the gengo codetags parser used by
-// validation-gen. Whitespace before '#' is optional.
-// https://github.com/kubernetes/gengo/blob/25e2208e0dc371a827289e7faced19a2dbcd480b/v2/codetags/scanner.go#L69-L73
-func stripCommentIfDeclarativeValidationMarker(name, restFields string) string {
-	if strings.HasPrefix(name, "k8s:") {
-		if comment := strings.IndexByte(restFields, '#'); comment >= 0 {
-			restFields = restFields[:comment]
-		}
-	}
-	return strings.TrimSpace(restFields)
-}
-
-func (m *Maximum) ParseMarker(_, name, restFields string) error {
-	value, err := strconv.ParseFloat(stripCommentIfDeclarativeValidationMarker(name, restFields), 64)
+func (m *Maximum) ParseMarker(_, _, restFields string) error {
+	value, err := strconv.ParseFloat(strings.TrimSpace(restFields), 64)
 	if err != nil {
 		return fmt.Errorf("invalid maximum value: %w", err)
 	}
@@ -246,8 +233,8 @@ func (m *Maximum) ParseMarker(_, name, restFields string) error {
 	return nil
 }
 
-func (m *Minimum) ParseMarker(_, name, restFields string) error {
-	value, err := strconv.ParseFloat(stripCommentIfDeclarativeValidationMarker(name, restFields), 64)
+func (m *Minimum) ParseMarker(_, _, restFields string) error {
+	value, err := strconv.ParseFloat(strings.TrimSpace(restFields), 64)
 	if err != nil {
 		return fmt.Errorf("invalid minimum value: %w", err)
 	}
@@ -331,8 +318,8 @@ type Pattern string
 // +controllertools:marker:generateHelp:category="CRD validation"
 type MaxItems int
 
-func (m *MaxItems) ParseMarker(_, name, restFields string) error {
-	value, err := strconv.Atoi(stripCommentIfDeclarativeValidationMarker(name, restFields))
+func (m *MaxItems) ParseMarker(_, _, restFields string) error {
+	value, err := strconv.Atoi(strings.TrimSpace(restFields))
 	if err != nil {
 		return fmt.Errorf("invalid maxItems value: %w", err)
 	}

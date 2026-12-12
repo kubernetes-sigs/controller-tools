@@ -69,6 +69,7 @@ var _ = Describe("Parsing", func() {
 			mustDefine(reg, "testing:allOptional", DescribesPackage, allOptionalStruct{})
 			mustDefine(reg, "testing:anonymousOptional", DescribesPackage, (*int)(nil))
 			mustDefine(reg, "testing:multi:segment", DescribesPackage, 0)
+			mustDefine(reg, "k8s:testing", DescribesPackage, 0)
 			mustDefine(reg, "testing:parent", DescribesPackage, allOptionalStruct{})
 			mustDefine(reg, "testing:parent:nested", DescribesPackage, "")
 			mustDefine(reg, "testing:tripleDefined", DescribesPackage, 0)
@@ -92,6 +93,19 @@ var _ = Describe("Parsing", func() {
 		})
 
 		It("should parse raw-argument markers", parseTestCase{reg: &reg, raw: "+testing:raw=this;totally,doesn't;get,parsed", output: RawArguments("this;totally,doesn't;get,parsed")}.Run)
+
+		Context("with inline comments", func() {
+			It("should strip a comment after a bare string", parseTestCase{reg: &reg, raw: "+testing:anonymous:literal=foo # because", output: "foo"}.Run)
+			It("should strip a comment after a number", parseTestCase{reg: &reg, raw: "+testing:multi:segment=42 # because", output: 42}.Run)
+			It("should strip a comment after a tab", parseTestCase{reg: &reg, raw: "+testing:multi:segment=42\t# because", output: 42}.Run)
+			It("should strip a comment after struct arguments", parseTestCase{reg: &reg, raw: "+testing:multiField:str=a,int=1,bool=true,any=2,other=b,both=c,slice=1;2,sliceOfSlice={{1}} # because", output: multiFieldStruct{Str: "a", Int: 1, Bool: true, Any: 2, DiffNamed: "b", BothTags: "c", Slice: []int{1, 2}, SliceOfSlice: [][]int{{1}}}}.Run)
+			It("should keep a '#' that does not follow whitespace", parseTestCase{reg: &reg, raw: "+testing:anonymous:literal=^#[0-9a-f]+$", output: "^#[0-9a-f]+$"}.Run)
+			It("should keep a '#' inside a double-quoted string", parseTestCase{reg: &reg, raw: `+testing:anonymous:literal="a #b" # because`, output: "a #b"}.Run)
+			It("should keep a '#' after an escaped quote", parseTestCase{reg: &reg, raw: `+testing:anonymous:literal="a \" #b" # because`, output: `a " #b`}.Run)
+			It("should keep a '#' inside a raw string", parseTestCase{reg: &reg, raw: "+testing:anonymous:literal=`a #b` # because", output: "a #b"}.Run)
+			It("should strip a comment glued to the value for k8s: markers", parseTestCase{reg: &reg, raw: "+k8s:testing=2# because", output: 2}.Run)
+			It("should not strip a glued comment for other markers", parseTestCase{reg: &reg, raw: "+testing:anonymous:literal=a#b", output: "a#b"}.Run)
+		})
 
 		Context("when parsing multi-field markers", func() {
 			definitelyAString := "optional string"
