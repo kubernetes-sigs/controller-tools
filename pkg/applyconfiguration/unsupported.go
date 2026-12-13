@@ -19,6 +19,8 @@ package applyconfiguration
 import (
 	"fmt"
 	gotypes "go/types"
+	"io"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -34,13 +36,18 @@ import (
 	"sigs.k8s.io/controller-tools/pkg/markers"
 )
 
+// warningWriter is where checkUnsupportedTypes writes its warnings.
+var warningWriter io.Writer = os.Stderr
+
 // checkUnsupportedTypes reports the types of pkg for which applyconfiguration-gen
-// would generate a broken apply configuration. These are bugs in code-generator,
-// so we fail the generation with a clear error instead of writing the broken code.
+// would generate a broken apply configuration. These are bugs in code-generator.
+// When the generated code would not compile, we fail the generation with a clear
+// error instead. When it compiles but behaves wrongly, we only warn, so that
+// projects that build today keep building.
 //
 // Each check can be dropped once controller-tools uses a code-generator release
 // with the fix for the linked issue. Its testdata case then has to generate
-// without errors.
+// without errors or warnings.
 func (ctx *ObjectGenCtx) checkUnsupportedTypes(root *loader.Package, pkg *types.Package) error {
 	typeMarkers := make(map[string]markers.MarkerValues)
 	if err := markers.EachType(ctx.Collector, root, func(info *markers.TypeInfo) {
@@ -52,8 +59,10 @@ func (ctx *ObjectGenCtx) checkUnsupportedTypes(root *loader.Package, pkg *types.
 	var errs []error
 	for _, t := range generatedApplyConfigTypes(pkg) {
 		errs = append(errs, checkUnexportedEmbeds(t)...)
-		errs = append(errs, checkCustomJSON(t, typeMarkers[t.Name.Name])...)
-		errs = append(errs, checkShadowedFields(t)...)
+		warnings := append(checkCustomJSON(t, typeMarkers[t.Name.Name]), checkShadowedFields(t)...)
+		for _, w := range warnings {
+			fmt.Fprintf(warningWriter, "warning: %v\n", w)
+		}
 	}
 	return kerrors.NewAggregate(errs)
 }

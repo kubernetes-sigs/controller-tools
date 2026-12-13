@@ -263,12 +263,44 @@ var _ = Describe("ApplyConfiguration generation from API types", func() {
 			"type sigs.k8s.io/controller-tools/pkg/applyconfiguration/testdata/cronjob/invalid/unexportedembed/v1.Network embeds the unexported type common",
 			"https://github.com/kubernetes/kubernetes/issues/143414",
 		}, "WidgetSpec"),
+	)
+
+	// The generated code compiles for these, so they only warn, to keep projects
+	// that build today building. Like above, each entry covers a code-generator bug.
+	DescribeTable("should warn about apply configurations that applyconfiguration-gen would get wrong", func(pkgPath string, expectedWarnings []string, unexpected string) {
+		By("Initializing the runtime")
+		optionsRegistry := &markers.Registry{}
+		Expect(genall.RegisterOptionsMarkers(optionsRegistry)).To(Succeed())
+		Expect(optionsRegistry.Register(markers.Must(markers.MakeDefinition("applyconfiguration", markers.DescribesPackage, Generator{})))).To(Succeed())
+
+		rt, err := genall.FromOptions(optionsRegistry, []string{"applyconfiguration", "paths=" + pkgPath})
+		Expect(err).NotTo(HaveOccurred())
+
+		errOut := &strings.Builder{}
+		rt.ErrorWriter = errOut
+		rt.OutputRules = genall.OutputRules{Default: make(outputToMap)}
+
+		warnings := &strings.Builder{}
+		originalWarningWriter := warningWriter
+		warningWriter = warnings
+		DeferCleanup(func() { warningWriter = originalWarningWriter })
+
+		By("Running the generator")
+		Expect(rt.Run()).To(BeFalse(), "Generator should run without errors, got: %s", errOut.String())
+
+		By("Checking the warnings")
+		for _, expected := range expectedWarnings {
+			Expect(warnings.String()).To(ContainSubstring(expected))
+		}
+		Expect(warnings.String()).NotTo(ContainSubstring(unexpected))
+		Expect(filepath.Join(pkgPath, applyConfigurationDir)).To(BeADirectory(), "Apply configurations should still be generated")
+	},
 		Entry("for a struct with custom JSON methods that is not serialized as an object", "./invalid/customjson/v1", []string{
-			"type sigs.k8s.io/controller-tools/pkg/applyconfiguration/testdata/cronjob/invalid/customjson/v1.Address has a custom MarshalJSON method and +kubebuilder:validation:Type=string",
+			"warning: type sigs.k8s.io/controller-tools/pkg/applyconfiguration/testdata/cronjob/invalid/customjson/v1.Address has a custom MarshalJSON method and +kubebuilder:validation:Type=string",
 			"https://github.com/kubernetes/kubernetes/issues/143415",
 		}, "Interval"),
 		Entry("for a field that shadows a promoted field", "./invalid/shadowedfield/v1", []string{
-			"field Enabled of type sigs.k8s.io/controller-tools/pkg/applyconfiguration/testdata/cronjob/invalid/shadowedfield/v1.Override shadows the promoted field Base.Enabled",
+			"warning: field Enabled of type sigs.k8s.io/controller-tools/pkg/applyconfiguration/testdata/cronjob/invalid/shadowedfield/v1.Override shadows the promoted field Base.Enabled",
 			"https://github.com/kubernetes/kubernetes/issues/143416",
 		}, "FieldFirst"),
 	)
