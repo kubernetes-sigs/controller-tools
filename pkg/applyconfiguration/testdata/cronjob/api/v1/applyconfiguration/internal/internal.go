@@ -160,6 +160,9 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: action
       type:
         namedType: io.k8s.api.batch.v1.PodFailurePolicyAction
+    - name: name
+      type:
+        scalar: string
     - name: onExitCodes
       type:
         namedType: io.k8s.api.batch.v1.PodFailurePolicyOnExitCodesRequirement
@@ -336,6 +339,14 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: user
       type:
         scalar: string
+- name: io.k8s.api.core.v1.CgroupMountMode
+  scalar: string
+- name: io.k8s.api.core.v1.CgroupOptions
+  map:
+    fields:
+    - name: mountMode
+      type:
+        namedType: io.k8s.api.core.v1.CgroupMountMode
 - name: io.k8s.api.core.v1.CinderVolumeSource
   map:
     fields:
@@ -468,6 +479,9 @@ var schemaYAML = typed.YAMLObject(`types:
           elementType:
             namedType: io.k8s.api.core.v1.EnvFromSource
           elementRelationship: atomic
+    - name: hostCgroupNamespace
+      type:
+        scalar: boolean
     - name: image
       type:
         scalar: string
@@ -735,6 +749,9 @@ var schemaYAML = typed.YAMLObject(`types:
           elementType:
             namedType: io.k8s.api.core.v1.EnvFromSource
           elementRelationship: atomic
+    - name: hostCgroupNamespace
+      type:
+        scalar: boolean
     - name: image
       type:
         scalar: string
@@ -1426,6 +1443,8 @@ var schemaYAML = typed.YAMLObject(`types:
         scalar: string
 - name: io.k8s.api.core.v1.PodFSGroupChangePolicy
   scalar: string
+- name: io.k8s.api.core.v1.PodNetwork
+  scalar: string
 - name: io.k8s.api.core.v1.PodOS
   map:
     fields:
@@ -1614,6 +1633,9 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: overhead
       type:
         namedType: io.k8s.api.core.v1.ResourceList
+    - name: podNetwork
+      type:
+        namedType: io.k8s.api.core.v1.PodNetwork
     - name: preemptionPolicy
       type:
         namedType: io.k8s.api.core.v1.PreemptionPolicy
@@ -2034,6 +2056,9 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: capabilities
       type:
         namedType: io.k8s.api.core.v1.Capabilities
+    - name: cgroupOptions
+      type:
+        namedType: io.k8s.api.core.v1.CgroupOptions
     - name: privileged
       type:
         scalar: boolean
