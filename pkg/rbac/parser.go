@@ -167,6 +167,18 @@ func (r *Rule) keyWitGroupResourcesResourceNamesVerbs() string {
 	return fmt.Sprintf("%s + %s + %s + %s", key.Groups, key.Resources, key.ResourceNames, verbs)
 }
 
+// addRule adds rule to ruleMap. If a rule with the same key is already there,
+// its verbs are added to it, so no permission is lost and the result is the
+// same in any order.
+func addRule(ruleMap map[ruleKey]*Rule, rule *Rule) {
+	key := rule.key()
+	if existing, ok := ruleMap[key]; ok {
+		existing.addVerbs(rule.Verbs)
+		return
+	}
+	ruleMap[key] = rule
+}
+
 // addVerbs adds new verbs into a Rule.
 // The duplicates in `r.Verbs` will be removed, and then `r.Verbs` will be sorted.
 func (r *Rule) addVerbs(verbs []string) {
@@ -332,8 +344,7 @@ func GenerateRoles(ctx *genall.GenerationContext, roleName string) ([]any, error
 				rule.Resources = append(rule.Resources, mergeRule.Resources...)
 			}
 
-			key := rule.key()
-			ruleMap[key] = rule
+			addRule(ruleMap, rule)
 		}
 
 		// deduplicate groups
@@ -351,8 +362,7 @@ func GenerateRoles(ctx *genall.GenerationContext, roleName string) ([]any, error
 			for _, mergeRule := range rules[1:] {
 				rule.Groups = append(rule.Groups, mergeRule.Groups...)
 			}
-			key := rule.key()
-			ruleMap[key] = rule
+			addRule(ruleMap, rule)
 		}
 
 		// deduplicate URLs
@@ -370,8 +380,7 @@ func GenerateRoles(ctx *genall.GenerationContext, roleName string) ([]any, error
 			for _, mergeRule := range rules[1:] {
 				rule.URLs = append(rule.URLs, mergeRule.URLs...)
 			}
-			key := rule.key()
-			ruleMap[key] = rule
+			addRule(ruleMap, rule)
 		}
 
 		// sort the Rules in rules according to their ruleKeys
