@@ -480,6 +480,18 @@ spec:
                                     Additional values are considered to be added in the future. Clients should
                                     react to an unknown action by skipping the rule.
                                   type: string
+                                name:
+                                  description: |-
+                                    name of the pod failure policy rule. When a rule with the FailJob action
+                                    fails the Job, its name is included in the Job failure condition message.
+                                    The condition reason remains PodFailurePolicy. Unnamed rules are identified
+                                    by their zero-based index in the message.
+                                    The name must be a non-empty DNS label of at most 63 characters, containing
+                                    only lowercase alphanumeric characters or hyphens, starting and ending with
+                                    an alphanumeric character, and must be unique within the Job.
+                                    This field is alpha-level and is only honored by servers that enable the
+                                    PodFailurePolicyName feature gate.
+                                  type: string
                                 onExitCodes:
                                   description: onExitCodes represents the requirement
                                     on the container exit codes.
@@ -2083,6 +2095,22 @@ spec:
                                         type: object
                                       type: array
                                       x-kubernetes-list-type: atomic
+                                    hostCgroupNamespace:
+                                      description: |-
+                                        hostCgroupNamespace specifies whether the container uses the host's cgroup namespace.
+                                        If true, the container shares the cgroup namespace with the host, so cgroups
+                                        other than the container's own cgroup are visible to the container.
+                                        If false, a new cgroup namespace rooted at the container's own cgroup is created
+                                        for the container.
+                                        If unset, the container runtime selects the behavior.
+                                        Must not be set to true when the pod uses user namespaces (spec.hostUsers is false).
+                                        Must not be set to true with securityContext.cgroupOptions.mountMode set to ReadWrite,
+                                        unless securityContext.privileged is true.
+                                        Must not be set when spec.os.name is windows.
+                                        The runtime handler must support cgroup namespaces, otherwise the container will
+                                        fail to start.
+                                        Cannot be updated.
+                                      type: boolean
                                     image:
                                       description: |-
                                         image is the container image name.
@@ -2983,6 +3011,28 @@ spec:
                                                 type: string
                                               type: array
                                               x-kubernetes-list-type: atomic
+                                          type: object
+                                        cgroupOptions:
+                                          description: |-
+                                            cgroupOptions holds the cgroup options for this container.
+                                            If mountMode is specified, the scheduler only places the pod on a node
+                                            whose status.declaredFeatures includes CgroupOptions.
+                                            (Alpha) This field requires the CgroupOptions feature gate to be enabled.
+                                            This field cannot be set for ephemeral containers or when spec.os.name is windows.
+                                          properties:
+                                            mountMode:
+                                              description: |-
+                                                mountMode controls how the cgroup filesystem is mounted in the container.
+                                                Valid values are "ReadOnly" and "ReadWrite". If not specified, the
+                                                container runtime's default mount mode is used.
+                                                The kubelet refuses to create a container with an unrecognized value.
+                                                "ReadOnly" cannot be set when the container's privileged field is true.
+                                                "ReadWrite" cannot be set when spec.hostNetwork is true and
+                                                spec.hostUsers is false.
+                                              enum:
+                                              - ReadOnly
+                                              - ReadWrite
+                                              type: string
                                           type: object
                                         privileged:
                                           description: |-
@@ -3856,6 +3906,10 @@ spec:
                                         type: object
                                       type: array
                                       x-kubernetes-list-type: atomic
+                                    hostCgroupNamespace:
+                                      description: hostCgroupNamespace is not allowed
+                                        for ephemeral containers.
+                                      type: boolean
                                     image:
                                       description: |-
                                         image is the container image name.
@@ -4718,6 +4772,28 @@ spec:
                                               type: array
                                               x-kubernetes-list-type: atomic
                                           type: object
+                                        cgroupOptions:
+                                          description: |-
+                                            cgroupOptions holds the cgroup options for this container.
+                                            If mountMode is specified, the scheduler only places the pod on a node
+                                            whose status.declaredFeatures includes CgroupOptions.
+                                            (Alpha) This field requires the CgroupOptions feature gate to be enabled.
+                                            This field cannot be set for ephemeral containers or when spec.os.name is windows.
+                                          properties:
+                                            mountMode:
+                                              description: |-
+                                                mountMode controls how the cgroup filesystem is mounted in the container.
+                                                Valid values are "ReadOnly" and "ReadWrite". If not specified, the
+                                                container runtime's default mount mode is used.
+                                                The kubelet refuses to create a container with an unrecognized value.
+                                                "ReadOnly" cannot be set when the container's privileged field is true.
+                                                "ReadWrite" cannot be set when spec.hostNetwork is true and
+                                                spec.hostUsers is false.
+                                              enum:
+                                              - ReadOnly
+                                              - ReadWrite
+                                              type: string
+                                          type: object
                                         privileged:
                                           description: |-
                                             privileged indicates whether to run container in privileged mode.
@@ -5348,6 +5424,8 @@ spec:
                                   When `hostNetwork` is true, specified `hostPort` fields in port definitions must match `containerPort`,
                                   and unspecified `hostPort` fields in port definitions are defaulted to match `containerPort`.
                                   Default to false.
+                                  When true, podNetwork may not be set: the pod has no network namespace
+                                  of its own.
                                 type: boolean
                               hostPID:
                                 description: |-
@@ -5690,6 +5768,22 @@ spec:
                                         type: object
                                       type: array
                                       x-kubernetes-list-type: atomic
+                                    hostCgroupNamespace:
+                                      description: |-
+                                        hostCgroupNamespace specifies whether the container uses the host's cgroup namespace.
+                                        If true, the container shares the cgroup namespace with the host, so cgroups
+                                        other than the container's own cgroup are visible to the container.
+                                        If false, a new cgroup namespace rooted at the container's own cgroup is created
+                                        for the container.
+                                        If unset, the container runtime selects the behavior.
+                                        Must not be set to true when the pod uses user namespaces (spec.hostUsers is false).
+                                        Must not be set to true with securityContext.cgroupOptions.mountMode set to ReadWrite,
+                                        unless securityContext.privileged is true.
+                                        Must not be set when spec.os.name is windows.
+                                        The runtime handler must support cgroup namespaces, otherwise the container will
+                                        fail to start.
+                                        Cannot be updated.
+                                      type: boolean
                                     image:
                                       description: |-
                                         image is the container image name.
@@ -6591,6 +6685,28 @@ spec:
                                               type: array
                                               x-kubernetes-list-type: atomic
                                           type: object
+                                        cgroupOptions:
+                                          description: |-
+                                            cgroupOptions holds the cgroup options for this container.
+                                            If mountMode is specified, the scheduler only places the pod on a node
+                                            whose status.declaredFeatures includes CgroupOptions.
+                                            (Alpha) This field requires the CgroupOptions feature gate to be enabled.
+                                            This field cannot be set for ephemeral containers or when spec.os.name is windows.
+                                          properties:
+                                            mountMode:
+                                              description: |-
+                                                mountMode controls how the cgroup filesystem is mounted in the container.
+                                                Valid values are "ReadOnly" and "ReadWrite". If not specified, the
+                                                container runtime's default mount mode is used.
+                                                The kubelet refuses to create a container with an unrecognized value.
+                                                "ReadOnly" cannot be set when the container's privileged field is true.
+                                                "ReadWrite" cannot be set when spec.hostNetwork is true and
+                                                spec.hostUsers is false.
+                                              enum:
+                                              - ReadOnly
+                                              - ReadWrite
+                                              type: string
+                                          type: object
                                         privileged:
                                           description: |-
                                             privileged indicates whether to run container in privileged mode.
@@ -7171,6 +7287,7 @@ spec:
                                   - spec.containers[*].securityContext.procMount
                                   - spec.containers[*].securityContext.runAsUser
                                   - spec.containers[*].securityContext.runAsGroup
+                                  - spec.containers[*].securityContext.cgroupOptions
                                 properties:
                                   name:
                                     description: |-
@@ -7198,6 +7315,21 @@ spec:
                                   defined in the corresponding RuntimeClass, otherwise it will remain unset and treated as zero.
                                   More info: https://git.k8s.io/enhancements/keps/sig-node/688-pod-overhead/README.md
                                 type: object
+                              podNetwork:
+                                description: |-
+                                  podNetwork selects whether a non-hostNetwork pod is attached to the pod network.
+                                  "Default" attaches the pod to the pod network. "Isolated" gives
+                                  the pod an isolated network namespace with only the loopback interface
+                                  configured, not attached to the pod network.
+                                  This field must be unset if hostNetwork is true. For non-hostNetwork
+                                  pods, this behaves as if it was set to "Default" if it is not set.
+                                  If a pod is "Isolated", hostPort and network-based probes and lifecycle
+                                  handlers are not allowed.
+                                  This field is immutable on Pods.
+                                enum:
+                                - Default
+                                - Isolated
+                                type: string
                               preemptionPolicy:
                                 description: |-
                                   preemptionPolicy is the Policy for preempting pods with lower priority.
