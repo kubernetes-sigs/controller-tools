@@ -1,0 +1,150 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: (devel)
+  name: updatetypes.testdata.kubebuilder.io
+spec:
+  group: testdata.kubebuilder.io
+  names:
+    kind: UpdateType
+    listKind: UpdateTypeList
+    plural: updatetypes
+    singular: updatetype
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              collection:
+                items:
+                  format: int32
+                  type: integer
+                type: array
+              create.only:
+                format: int32
+                nullable: true
+                type: integer
+              fixedKeys:
+                additionalProperties:
+                  format: int32
+                  type: integer
+                maxProperties: 8
+                type: object
+              flag:
+                type: boolean
+              items:
+                items:
+                  properties:
+                    api-version:
+                      maxLength: 16
+                      type: string
+                    name:
+                      maxLength: 16
+                      type: string
+                    value:
+                      format: int32
+                      type: integer
+                  required:
+                  - api-version
+                  - name
+                  - value
+                  type: object
+                maxItems: 8
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                - api-version
+                x-kubernetes-list-type: map
+              scalar:
+                format: int32
+                type: integer
+                x-kubernetes-validations:
+                - message: field cannot be modified once set
+                  rule: self == oldSelf || self == 0 || oldSelf == 0
+              set:
+                items:
+                  format: int32
+                  type: integer
+                maxItems: 8
+                type: array
+                x-kubernetes-list-type: set
+              setOnce:
+                format: int32
+                type: integer
+                x-kubernetes-validations:
+                - message: field cannot be modified once set
+                  rule: self == oldSelf
+            type: object
+            x-kubernetes-validations:
+            - fieldPath: '[''create.only'']'
+              message: field cannot be set once created
+              rule: '!(has(self.create__dot__only)) || (has(oldSelf.create__dot__only))'
+            - fieldPath: '[''setOnce'']'
+              message: field cannot be cleared once set
+              rule: '!(has(oldSelf.setOnce)) || (has(self.setOnce))'
+            - fieldPath: '[''flag'']'
+              message: field cannot be set once created
+              rule: '!(has(self.flag) && self.flag != false) || (has(oldSelf.flag)
+                && oldSelf.flag != false)'
+            - fieldPath: '[''collection'']'
+              message: field cannot be set once created
+              rule: '!(has(self.collection) && size(self.collection) > 0) || (has(oldSelf.collection)
+                && size(oldSelf.collection) > 0)'
+            - fieldPath: '[''collection'']'
+              message: field cannot be cleared once set
+              rule: '!(has(oldSelf.collection) && size(oldSelf.collection) > 0) ||
+                (has(self.collection) && size(self.collection) > 0)'
+            - fieldPath: '[''fixedKeys'']'
+              message: item may not be added
+              reason: FieldValueForbidden
+              rule: '!has(self.fixedKeys) || (has(oldSelf.fixedKeys) ? self.fixedKeys.all(k,
+                k in oldSelf.fixedKeys) : size(self.fixedKeys) == 0)'
+            - fieldPath: '[''fixedKeys'']'
+              message: item may not be removed
+              reason: FieldValueForbidden
+              rule: '!has(oldSelf.fixedKeys) || (has(self.fixedKeys) ? oldSelf.fixedKeys.all(k,
+                k in self.fixedKeys) : size(oldSelf.fixedKeys) == 0)'
+            - fieldPath: '[''set'']'
+              message: item may not be removed
+              reason: FieldValueForbidden
+              rule: '!has(oldSelf.set) || (has(self.set) ? oldSelf.set.all(x, x in
+                self.set) : size(oldSelf.set) == 0)'
+            - fieldPath: '[''items'']'
+              message: item may not be added
+              reason: FieldValueForbidden
+              rule: '!has(self.items) || (has(oldSelf.items) ? self.items.all(x, oldSelf.items.exists(y,
+                x.name == y.name && x.api__dash__version == y.api__dash__version))
+                : size(self.items) == 0)'
+            - fieldPath: '[''items'']'
+              message: item may not be removed
+              reason: FieldValueForbidden
+              rule: '!has(oldSelf.items) || (has(self.items) ? oldSelf.items.all(x,
+                self.items.exists(y, x.name == y.name && x.api__dash__version == y.api__dash__version))
+                : size(oldSelf.items) == 0)'
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true

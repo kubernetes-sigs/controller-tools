@@ -43,6 +43,9 @@ const (
 
 	// K8sEnumTag indicates that the given type is an enum; all const values of this type are considered values in the enum
 	K8sEnumTag = "k8s:enum"
+
+	// UpdateTag specifies a constraint on updates to a field.
+	UpdateTag = "k8s:update"
 )
 
 // ValidationMarkers lists all available markers that affect CRD schema generation,
@@ -137,6 +140,8 @@ var FieldOnlyMarkers = []*definitionWithHelp{
 
 	must(markers.MakeDefinition("k8s:immutable", markers.DescribesField, Immutable{})).
 		WithHelp(Immutable{}.Help()),
+	must(markers.MakeDefinition(UpdateTag, markers.DescribesField, Update(""))).
+		WithHelp(Update("").Help()),
 
 	// Kubernetes declarative validation aliases.  These bounds are especially
 	// important for keeping the estimated cost of CEL rules finite.
@@ -636,6 +641,66 @@ type XIntOrString struct{}
 //
 // +controllertools:marker:generateHelp:category="CRD validation"
 type Schemaless struct{}
+
+// Update restricts how a field can change after creation.
+//
+// Repeat the marker to apply multiple constraints. NoSet prevents setting an
+// unset field, NoUnset prevents clearing a set field, and NoModify prevents
+// changing one set value to another. For non-pointer scalars, the zero value
+// is unset. For pointers, only an absent or null value is unset. Non-pointer
+// structs support only NoModify.
+//
+// Lists and maps treat empty and absent values as unset. They support NoSet,
+// NoUnset, NoAddItem, and NoRemoveItem, but not NoModify. NoAddItem and
+// NoRemoveItem check map keys, set elements, or associative list keys. For
+// lists, declare listType=set or listType=map with listMapKey; k8s:unique alone
+// does not define CRD list topology. Bound collection sizes to keep CEL rule
+// costs within API server limits.
+//
+// Transition rules do not run when the old or new enclosing object is absent.
+// The API server rejects transition rules beneath lists that cannot correlate
+// old and new items, such as atomic lists.
+//
+// Examples:
+//
+//	// Once the object exists, an unset field cannot be set.
+//	// +k8s:update=NoSet
+//	AtCreationOnly *string `json:"atCreationOnly,omitempty"`
+//
+//	// May be set on create or update, but cannot then be changed or cleared.
+//	// +k8s:update=NoModify
+//	// +k8s:update=NoUnset
+//	SetOnce *string `json:"setOnce,omitempty"`
+//
+// +controllertools:marker:generateHelp:category="CRD validation"
+type Update string
+
+const (
+	NoSet        Update = "NoSet"
+	NoUnset      Update = "NoUnset"
+	NoModify     Update = "NoModify"
+	NoAddItem    Update = "NoAddItem"
+	NoRemoveItem Update = "NoRemoveItem"
+)
+
+func (m *Update) ParseMarker(_, _ string, fields string) error {
+	payload := strings.TrimSpace(fields)
+	if strings.HasPrefix(payload, `"`) || strings.HasPrefix(payload, "`") {
+		value, err := strconv.Unquote(payload)
+		if err != nil {
+			return fmt.Errorf("invalid +%s constraint: %w", UpdateTag, err)
+		}
+		payload = value
+	}
+	constraint := Update(payload)
+	switch constraint {
+	case NoSet, NoUnset, NoModify, NoAddItem, NoRemoveItem:
+		*m = constraint
+		return nil
+	default:
+		return fmt.Errorf("unknown +%s constraint %q: specify one of NoSet, NoUnset, NoModify, NoAddItem, or NoRemoveItem", UpdateTag, constraint)
+	}
+}
 
 // Immutable marks a field as immutable. Once set, the value cannot be changed.
 // For optional fields, a single transition from unset to set is allowed.
