@@ -574,17 +574,20 @@ func (a *Argument) parse(scanner *sc.Scanner, raw string, out reflect.Value, inS
 		if !expect(scanner, sc.Int, "integer") {
 			return
 		}
-		// TODO(directxman12): respect the size when parsing
 		text := scanner.TokenText()
 		if isNegative {
 			text = "-" + text
 		}
-		val, err := strconv.Atoi(text)
+		bitSize := 0 // untyped values parse as int
+		if out.Kind() != reflect.Interface {
+			bitSize = out.Type().Bits()
+		}
+		val, err := strconv.ParseInt(text, 10, bitSize)
 		if err != nil {
 			scanner.Error(scanner, fmt.Sprintf("unable to parse integer: %v", err))
 			return
 		}
-		castAndSet(out, reflect.ValueOf(val))
+		castAndSet(out, reflect.ValueOf(int(val)))
 	case StringType:
 		// strings are a bit weird -- the "easy" case is quoted strings (tokenized as strings),
 		// the "hard" case (present for backwards compat) is a bare sequence of tokens that aren't
