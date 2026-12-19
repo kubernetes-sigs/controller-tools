@@ -46,4 +46,20 @@ type RouteSpec struct {
 	// no length limit, since the marker above is on the field, not the type.
 	// +optional
 	Aliases Hostnames `json:"aliases,omitempty"`
+
+	// Rules are the rules of the route.
+	// +optional
+	Rules Rules `json:"rules,omitempty"`
+}
+
+// Rules is a recursive list: each rule has its own rules.
+type Rules []Rule
+
+type Rule struct {
+	Name string `json:"name"`
+
+	// Rules are the nested rules. The list type is set on the field.
+	// +listType=atomic
+	// +optional
+	Rules Rules `json:"rules,omitempty"`
 }

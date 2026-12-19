@@ -26,9 +26,11 @@ package cronjob
 import (
 	"encoding"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	batchv1beta1 "k8s.io/api/batch/v1beta1"
@@ -85,6 +87,60 @@ type CronJobSpec struct {
 
 	// This tests byte slice schema generation.
 	BinaryName []byte `json:"binaryName"`
+
+	// This tests that json.RawMessage holds any JSON value (issue #637).
+	// +optional
+	RawMessage json.RawMessage `json:"rawMessage,omitempty"`
+
+	// This tests the same for jsontext.Value (issue #637).
+	// +optional
+	RawJSONValue jsontext.Value `json:"rawJSONValue,omitempty"`
+
+	// This tests the same for a pointer to json.RawMessage (issue #637).
+	// +optional
+	RawJSONPointer *json.RawMessage `json:"rawJSONPointer,omitempty"`
+
+	// This tests that the pruning marker does not change json.RawMessage (issue #637).
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +optional
+	RawJSONPreserved json.RawMessage `json:"rawJSONPreserved,omitempty"`
+
+	// This tests that json.RawMessage can be limited to a JSON object (issue #637).
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +kubebuilder:validation:Type=object
+	// +optional
+	RawJSONObject json.RawMessage `json:"rawJSONObject,omitempty"`
+
+	// This tests that a json.RawMessage object can be atomic for Server-Side Apply (issue #637).
+	// +kubebuilder:validation:Type=object
+	// +mapType=atomic
+	// +optional
+	RawJSONAtomic json.RawMessage `json:"rawJSONAtomic,omitempty"`
+
+	// This tests a list of json.RawMessage (issue #637).
+	// +optional
+	RawJSONList []json.RawMessage `json:"rawJSONList,omitempty"`
+
+	// This tests a map of json.RawMessage (issue #637).
+	// +optional
+	RawJSONMap map[string]json.RawMessage `json:"rawJSONMap,omitempty"`
+
+	// This tests that a type defined from json.RawMessage is a base64 string,
+	// because it does not inherit MarshalJSON (issue #637).
+	// +optional
+	DefinedRawJSON DefinedRawJSON `json:"definedRawJSON,omitempty"`
+
+	// This tests that a named []byte is a base64 string, like []byte (issue #1500).
+	// +optional
+	NamedByteSlice NamedByteSlice `json:"namedByteSlice,omitempty"`
+
+	// This tests that a named list with text marshalling is a string (issue #1500).
+	// +optional
+	Scopes Scopes `json:"scopes,omitempty"`
+
+	// This tests the same for an alias of that named list (issue #1500).
+	// +optional
+	GrantedScopes GrantedScopes `json:"grantedScopes,omitempty"`
 
 	// This tests that nullable works correctly
 	// +nullable
@@ -669,6 +725,28 @@ type ConditionsWithoutMarker []AssociativeType
 // MapWithoutMarker is a type alias to a map without type-level markers.
 // This tests that +mapType can be applied at the field level (issue #988).
 type MapWithoutMarker map[string][]byte
+
+// NamedByteSlice is a named []byte.
+type NamedByteSlice []byte
+
+// DefinedRawJSON does not inherit MarshalJSON from json.RawMessage.
+type DefinedRawJSON json.RawMessage
+
+// Scopes is written as text, like "read,write".
+// +kubebuilder:validation:MaxLength=16
+type Scopes []string
+
+func (s Scopes) MarshalText() ([]byte, error) {
+	return []byte(strings.Join(s, ",")), nil
+}
+
+func (s *Scopes) UnmarshalText(text []byte) error {
+	*s = strings.Split(string(text), ",")
+	return nil
+}
+
+// GrantedScopes is an alias of Scopes.
+type GrantedScopes = Scopes
 
 // +kubebuilder:validation:MinLength=4
 // This tests that markers that are allowed on both fields and types are applied to types

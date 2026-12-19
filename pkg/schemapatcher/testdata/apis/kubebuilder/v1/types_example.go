@@ -17,6 +17,8 @@ limitations under the License.
 package v1
 
 import (
+	"encoding/json"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -35,6 +37,16 @@ type ExampleSpec struct {
 	Foo string `json:"foo"`
 	// foo contains foo.
 	Bar string `json:"bar"`
+	// raw holds any JSON value.
+	// +optional
+	Raw json.RawMessage `json:"raw,omitempty"`
+	// rawObject holds a JSON object with any fields.
+	// +kubebuilder:validation:Type=object
+	// +optional
+	RawObject json.RawMessage `json:"rawObject,omitempty"`
+	// rawList holds a list of any JSON values.
+	// +optional
+	RawList []json.RawMessage `json:"rawList,omitempty"`
 }
 
 // +kubebuilder:object:root=true
