@@ -191,11 +191,16 @@ func init() {
 }
 
 // Maximum specifies the maximum numeric value that this field can have.
+// Note that the XIntOrString marker may also be required.
 //
 // Example:
 //
 //	// +kubebuilder:validation:Maximum=100
 //	Percentage int32
+//
+//	// +kubebuilder:validation:XIntOrString
+//	// +kubebuilder:validation:Maximum=65535
+//	Port intstr.IntOrString
 //
 // +controllertools:marker:generateHelp:category="CRD validation"
 type Maximum float64
@@ -205,11 +210,16 @@ func (m Maximum) Value() float64 {
 }
 
 // Minimum specifies the minimum numeric value that this field can have. Negative numbers are supported.
+// Note that the XIntOrString marker may also be required.
 //
 // Example:
 //
 //	// +kubebuilder:validation:Minimum=0
 //	Replicas int32
+//
+//	// +kubebuilder:validation:XIntOrString
+//	// +kubebuilder:validation:Minimum=0
+//	Port intstr.IntOrString
 //
 // +controllertools:marker:generateHelp:category="CRD validation"
 type Minimum float64
@@ -608,14 +618,20 @@ type XEmbeddedResource struct{}
 
 // XIntOrString marks a fields as an IntOrString.
 //
-// This is required when applying patterns or other validations to an IntOrString
+// This is required when applying patterns, min/max, or other validations to an IntOrString
 // field. Known information about the type is applied during the collapse phase
 // and as such is not normally available during marker application.
+//
+// String-based validations, such as Format and Pattern, are not enforced when
+// the value is numeric. Likewise, numeric validations such as Minimum
+// are not enforced when the value is a string.
 //
 // Example:
 //
 //	// +kubebuilder:validation:XIntOrString
-//	// +kubebuilder:validation:Pattern="^(\\d+|\\d+%|)$"
+//	// +kubebuilder:validation:Pattern="^(\\d+|\\d+%|example-value)$"
+//	// +kubebuilder:validation:Minimum=1
+//	// +kubebuilder:validation:Maximum=65535
 //	Port intstr.IntOrString
 //
 // +controllertools:marker:generateHelp:category="CRD validation"
@@ -665,7 +681,7 @@ func (m Immutable) ApplyToSchema(_ *SchemaContext, schema *apiextensionsv1.JSONS
 }
 
 func hasNumericType(schema *apiextensionsv1.JSONSchemaProps) bool {
-	return schema.Type == string(Integer) || schema.Type == string(Number)
+	return schema.Type == string(Integer) || schema.Type == string(Number) || schema.XIntOrString
 }
 
 func hasTextualType(schema *apiextensionsv1.JSONSchemaProps) bool {
@@ -791,7 +807,7 @@ func (m Maximum) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONS
 		return fmt.Errorf("must apply maximum to a numeric value, found %s", schema.Type)
 	}
 
-	if schema.Type == string(Integer) && !isIntegral(m.Value()) {
+	if (schema.Type == string(Integer) || schema.XIntOrString) && !isIntegral(m.Value()) {
 		return fmt.Errorf("cannot apply non-integral maximum validation (%v) to integer value", m.Value())
 	}
 
@@ -805,7 +821,7 @@ func (m Minimum) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONS
 		return fmt.Errorf("must apply minimum to a numeric value, found %s", schema.Type)
 	}
 
-	if schema.Type == "integer" && !isIntegral(m.Value()) {
+	if (schema.Type == "integer" || schema.XIntOrString) && !isIntegral(m.Value()) {
 		return fmt.Errorf("cannot apply non-integral minimum validation (%v) to integer value", m.Value())
 	}
 
@@ -836,7 +852,7 @@ func (m MultipleOf) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JS
 		return fmt.Errorf("must apply multipleof to a numeric value, found %s", schema.Type)
 	}
 
-	if schema.Type == "integer" && !isIntegral(m.Value()) {
+	if (schema.Type == "integer" || schema.XIntOrString) && !isIntegral(m.Value()) {
 		return fmt.Errorf("cannot apply non-integral multipleof validation (%v) to integer value", m.Value())
 	}
 
