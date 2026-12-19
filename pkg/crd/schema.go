@@ -721,20 +721,20 @@ func oneOfValuesToSet(oneOfGroups []any) (sets.Set[string], error) {
 	for _, oneOf := range oneOfGroups {
 		switch vals := oneOf.(type) {
 		case crdmarkers.ExactlyOneOf:
-			if err := validateOneOfValues(vals...); err != nil {
+			if err := validateOneOfValues(vals.Fields...); err != nil {
 				return nil, fmt.Errorf("%s: %w", crdmarkers.ValidationExactlyOneOfPrefix, err)
 			}
-			set.Insert(vals...)
+			set.Insert(vals.Fields...)
 		case crdmarkers.AtMostOneOf:
-			if err := validateOneOfValues(vals...); err != nil {
+			if err := validateOneOfValues(vals.Fields...); err != nil {
 				return nil, fmt.Errorf("%s: %w", crdmarkers.ValidationAtMostOneOfPrefix, err)
 			}
-			set.Insert(vals...)
+			set.Insert(vals.Fields...)
 		case crdmarkers.AtLeastOneOf:
-			if err := validateOneOfValues(vals...); err != nil {
+			if err := validateOneOfValues(vals.Fields...); err != nil {
 				return nil, fmt.Errorf("%s: %w", crdmarkers.ValidationAtLeastOneOfPrefix, err)
 			}
-			set.Insert(vals...)
+			set.Insert(vals.Fields...)
 		default:
 			return nil, fmt.Errorf("expected ExactlyOneOf or AtMostOneOf, got %T", oneOf)
 		}

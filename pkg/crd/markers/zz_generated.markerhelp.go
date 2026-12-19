@@ -29,7 +29,7 @@ func (AtLeastOneOf) Help() *markers.DefinitionHelp {
 		Category: "CRD validation",
 		DetailedHelp: markers.DetailedHelp{
 			Summary: "adds a validation constraint that allows at least one of the specified fields.",
-			Details: "This marker may be repeated to specify multiple AtLeastOneOf constraints that are mutually exclusive.\n\nExample:\n\n\t// +kubebuilder:validation:AtLeastOneOf=email;phone;address\n\ttype Contact struct {\n\t    Email *string\n\t    Phone *string\n\t    Address *string\n\t}",
+			Details: "This marker may be repeated to specify multiple AtLeastOneOf constraints that are mutually exclusive.\n\nExample:\n\n\t// +kubebuilder:validation:AtLeastOneOf=email;phone;address\n\ttype Contact struct {\n\t    Email *string\n\t    Phone *string\n\t    Address *string\n\t}\n\nBy default the constraint is enforced with a CEL rule. Set useOpenAPIValidation=true\nto enforce it with OpenAPI schema validation instead, e.g. when the CEL rule would exceed\nthe CRD cost budget:\n\n\t// +kubebuilder:validation:AtLeastOneOf=foo;bar,useOpenAPIValidation=true",
 		},
 		FieldHelp: map[string]markers.DetailedHelp{},
 	}
@@ -40,7 +40,7 @@ func (AtMostOneOf) Help() *markers.DefinitionHelp {
 		Category: "CRD validation",
 		DetailedHelp: markers.DetailedHelp{
 			Summary: "adds a validation constraint that allows at most one of the specified fields.",
-			Details: "This marker may be repeated to specify multiple AtMostOneOf constraints that are mutually exclusive.\n\nExample:\n\n\t// +kubebuilder:validation:AtMostOneOf=configMapRef;secretRef\n\ttype MyType struct {\n\t    ConfigMapRef *ConfigMapRef\n\t    SecretRef *SecretRef\n\t}",
+			Details: "This marker may be repeated to specify multiple AtMostOneOf constraints that are mutually exclusive.\n\nExample:\n\n\t// +kubebuilder:validation:AtMostOneOf=configMapRef;secretRef\n\ttype MyType struct {\n\t    ConfigMapRef *ConfigMapRef\n\t    SecretRef *SecretRef\n\t}\n\nBy default the constraint is enforced with a CEL rule. Set useOpenAPIValidation=true\nto enforce it with OpenAPI schema validation instead, e.g. when the CEL rule would exceed\nthe CRD cost budget:\n\n\t// +kubebuilder:validation:AtMostOneOf=foo;bar,useOpenAPIValidation=true",
 		},
 		FieldHelp: map[string]markers.DetailedHelp{},
 	}
@@ -94,7 +94,7 @@ func (ExactlyOneOf) Help() *markers.DefinitionHelp {
 		Category: "CRD validation",
 		DetailedHelp: markers.DetailedHelp{
 			Summary: "adds a validation constraint that allows at exactly one of the specified fields.",
-			Details: "This marker may be repeated to specify multiple ExactlyOneOf constraints that are mutually exclusive.\n\nExample:\n\n\t// +kubebuilder:validation:ExactlyOneOf=http;https;grpc\n\ttype Protocol struct {\n\t    HTTP *HTTPConfig\n\t    HTTPS *HTTPSConfig\n\t    GRPC *GRPCConfig\n\t}",
+			Details: "This marker may be repeated to specify multiple ExactlyOneOf constraints that are mutually exclusive.\n\nExample:\n\n\t// +kubebuilder:validation:ExactlyOneOf=http;https;grpc\n\ttype Protocol struct {\n\t    HTTP *HTTPConfig\n\t    HTTPS *HTTPSConfig\n\t    GRPC *GRPCConfig\n\t}\n\nBy default the constraint is enforced with a CEL rule. Set useOpenAPIValidation=true\nto enforce it with OpenAPI schema validation instead, e.g. when the CEL rule would exceed\nthe CRD cost budget:\n\n\t// +kubebuilder:validation:ExactlyOneOf=foo;bar,useOpenAPIValidation=true",
 		},
 		FieldHelp: map[string]markers.DetailedHelp{},
 	}
