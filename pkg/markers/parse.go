@@ -997,9 +997,10 @@ func stripInlineComment(fields string, anywhere bool) string {
 				quote = 0
 			}
 		case quote == '"':
-			if c == '\\' {
+			switch c {
+			case '\\':
 				i++
-			} else if c == '"' {
+			case '"':
 				quote = 0
 			}
 		case c == '"' || c == '`':
