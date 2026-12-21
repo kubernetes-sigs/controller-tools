@@ -696,3 +696,28 @@ releases:
     envtest-v1.37.0-windows-arm64.tar.gz:
       hash: b798c1f7d39ab7be36c4732277ce21aff084d9455323967de6b8e102d58c6f910db4e481e2f39285a8e082fee79ebd2e7bb3f4729a313d7f4bd4247b16f5115a
       selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.37.0/envtest-v1.37.0-windows-arm64.tar.gz
+  v1.38.0:
+    envtest-v1.38.0-darwin-amd64.tar.gz:
+      hash: ff557edce4d782b0abdff6537c2f236be762ee28c2c7b61c8db45567f16556e5a1d3caaf37769be8c9d23d7d98e29e91d85d7b346d3640f203d9639034cb3083
+      selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.38.0/envtest-v1.38.0-darwin-amd64.tar.gz
+    envtest-v1.38.0-darwin-arm64.tar.gz:
+      hash: 5b44d798b84c05793e8bf805876dbbe959de8a2ce843b1ff42e6ae1f0dd756d3e41abd84838f94f83d28f1a95f353ac4ad4ac399116abd0ab7308e05a7cbb31b
+      selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.38.0/envtest-v1.38.0-darwin-arm64.tar.gz
+    envtest-v1.38.0-linux-amd64.tar.gz:
+      hash: ee813fab60c2e8bcfbabf09a725f7078738fcacecefb1fb2e2e5a50799631311ee17503830f502033fc345098023c7d492420332898d573667e68417073a17c9
+      selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.38.0/envtest-v1.38.0-linux-amd64.tar.gz
+    envtest-v1.38.0-linux-arm64.tar.gz:
+      hash: ca9ed43ac0d1d8eac0cb7f88b582c0fcc5580845c6ae64b23dd5a04e20e588950182c902f004a2a23d52e55c2948962f36cd2b898b1ae7c00cd9489c8c8f7721
+      selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.38.0/envtest-v1.38.0-linux-arm64.tar.gz
+    envtest-v1.38.0-linux-ppc64le.tar.gz:
+      hash: efb815166f3686f5d6db9c8b9ec319da29a913e045839bb4d01e464b62773123e83a51883f15af42c9ae156c76b29594bce66088348af3598e7aee59a597d1d9
+      selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.38.0/envtest-v1.38.0-linux-ppc64le.tar.gz
+    envtest-v1.38.0-linux-s390x.tar.gz:
+      hash: e7e75c2db0595776e99aab7e3f5a97780d94164673a3d6359d6a6ff4cd57a23d94dc0a9c93aea56c9e3d187c4a3944170c4f97a0e56998d07b49ae996fe635e0
+      selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.38.0/envtest-v1.38.0-linux-s390x.tar.gz
+    envtest-v1.38.0-windows-amd64.tar.gz:
+      hash: 2bbdfe22722ffff1486ec1daca1420f9058ec5352ffffea8d4ea802c11389a4b565d63b72760113560d7865359239e0e5246d1e0d62e86122e13ebe08040235d
+      selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.38.0/envtest-v1.38.0-windows-amd64.tar.gz
+    envtest-v1.38.0-windows-arm64.tar.gz:
+      hash: 1063cf00aeb42b7140ecad345073a9a5b06cc3e1fdba2da26c9e8c2a18c38fd46a6af135739e45bb1c947a048bf12e40a5c6c2b7603f9629dbdae6a1d2c0d2a8
+      selfLink: https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.38.0/envtest-v1.38.0-windows-arm64.tar.gz
