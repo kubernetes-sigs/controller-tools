@@ -18,6 +18,8 @@ package crd
 
 import (
 	"go/ast"
+	"go/token"
+	"go/types"
 	"strings"
 	"testing"
 
@@ -243,6 +245,115 @@ func Test_Schema_ApplyMarkers(t *testing.T) {
 		}}, props, nil)
 
 	g.Expect(invocations).To(gomega.Equal([]string{"0", "applyFirst", "2", "default", "11"}))
+}
+
+func Test_Schema_DefaultOnStringListField(t *testing.T) {
+	g := gomega.NewWithT(t)
+
+	reg := &markers.Registry{}
+	g.Expect(crdmarkers.Register(reg)).To(gomega.Succeed())
+	generate := func(marker string, fieldType types.Type) (string, error) {
+		markerName, _, _ := strings.Cut(marker, "=")
+		value, err := reg.Lookup(markerName, markers.DescribesField).Parse(marker)
+		if err != nil {
+			return "", err
+		}
+		props := &apiextensionsv1.JSONSchemaProps{}
+		if err := value.(SchemaMarker).ApplyToSchema(&crdmarkers.SchemaContext{FieldType: fieldType}, props); err != nil {
+			return "", err
+		}
+		if props.Example != nil {
+			return string(props.Example.Raw), nil
+		}
+		return string(props.Default.Raw), nil
+	}
+	stringType := types.Typ[types.String]
+	stringList := types.NewSlice(stringType)
+
+	// Each item of a list of strings is kept as written, also with a colon.
+	for marker, want := range map[string]string{
+		// Kafka bootstrap servers and etcd endpoints.
+		"+kubebuilder:default={kafka-0.kafka:9092,kafka-1.kafka:9092}": `["kafka-0.kafka:9092","kafka-1.kafka:9092"]`,
+		"+kubebuilder:default={etcd-0.etcd:2379,etcd-1.etcd:2379}":     `["etcd-0.etcd:2379","etcd-1.etcd:2379"]`,
+		// DNS nameservers and service CIDRs, IPv6 first.
+		"+kubebuilder:default={2001:4860:4860::8888,8.8.8.8}":  `["2001:4860:4860::8888","8.8.8.8"]`,
+		"+kubebuilder:default={fd00:10:96::/112,10.96.0.0/12}": `["fd00:10:96::/112","10.96.0.0/12"]`,
+		// Container images.
+		"+kubebuilder:example={nginx:1.25,redis:7.2}": `["nginx:1.25","redis:7.2"]`,
+	} {
+		g.Expect(generate(marker, stringList)).To(gomega.Equal(want), marker)
+	}
+
+	// The same applies to a named list of strings and to a map of lists.
+	nameservers := types.NewNamed(types.NewTypeName(token.NoPos, nil, "Nameservers", nil), stringList, nil)
+	g.Expect(generate("+kubebuilder:default={2001:4860:4860::8888,8.8.8.8}", nameservers)).
+		To(gomega.Equal(`["2001:4860:4860::8888","8.8.8.8"]`))
+	g.Expect(generate("+kubebuilder:default={kafka:{kafka-0.kafka:9092,kafka-1.kafka:9092}}", types.NewMap(stringType, stringList))).
+		To(gomega.Equal(`{"kafka":["kafka-0.kafka:9092","kafka-1.kafka:9092"]}`))
+
+	// Maps and lists of numbers do not change.
+	g.Expect(generate("+kubebuilder:default={app: nginx, tier: web}", types.NewMap(stringType, stringType))).
+		To(gomega.Equal(`{"app":"nginx","tier":"web"}`))
+	g.Expect(generate("+kubebuilder:default={80,443}", types.NewSlice(types.Typ[types.Int32]))).To(gomega.Equal(`[80,443]`))
+	parsed, err := reg.Lookup("+kubebuilder:default", markers.DescribesField).Parse("+kubebuilder:default={app: nginx}")
+	g.Expect(err).NotTo(gomega.HaveOccurred())
+	g.Expect(parsed.(crdmarkers.Default).Value).To(gomega.Equal(map[string]any{"app": "nginx"}))
+}
+
+func Test_Schema_DefaultOnStructField(t *testing.T) {
+	g := gomega.NewWithT(t)
+
+	reg := &markers.Registry{}
+	g.Expect(crdmarkers.Register(reg)).To(gomega.Succeed())
+	generate := func(defaultValue string, fieldType types.Type) string {
+		value, err := reg.Lookup("+kubebuilder:default", markers.DescribesField).Parse("+kubebuilder:default=" + defaultValue)
+		g.Expect(err).NotTo(gomega.HaveOccurred(), defaultValue)
+		props := &apiextensionsv1.JSONSchemaProps{}
+		g.Expect(value.(SchemaMarker).ApplyToSchema(&crdmarkers.SchemaContext{FieldType: fieldType}, props)).To(gomega.Succeed(), defaultValue)
+		return string(props.Default.Raw)
+	}
+	pkg := types.NewPackage("example.com/api", "api")
+	structNamed := func(name string, tags []string, fields ...*types.Var) *types.Named {
+		return types.NewNamed(types.NewTypeName(token.NoPos, pkg, name, nil), types.NewStruct(fields, tags), nil)
+	}
+	field := func(name string, fieldType types.Type) *types.Var {
+		return types.NewField(token.NoPos, pkg, name, fieldType, false)
+	}
+	stringType := types.Typ[types.String]
+	stringList := types.NewSlice(stringType)
+
+	// A list of strings inside a struct is kept as a list, as on a list field.
+	kafka := structNamed("KafkaConfig", []string{`json:"bootstrapServers,omitempty"`}, field("BootstrapServers", stringList))
+	kafkaDefault, kafkaList := "{bootstrapServers:{kafka-0.kafka:9092,kafka-1.kafka:9092}}", `{"bootstrapServers":["kafka-0.kafka:9092","kafka-1.kafka:9092"]}`
+	g.Expect(generate(kafkaDefault, kafka)).To(gomega.Equal(kafkaList))
+	g.Expect(generate(kafkaDefault, types.NewPointer(kafka))).To(gomega.Equal(kafkaList))
+	g.Expect(generate(`{bootstrapServers:{"kafka-0.kafka:9092","kafka-1.kafka:9092"}}`, kafka)).To(gomega.Equal(kafkaList))
+	dns := structNamed("DNSConfig", []string{`json:"nameservers,omitempty"`, `json:"searches,omitempty"`},
+		field("Nameservers", stringList), field("Searches", stringList))
+	g.Expect(generate("{nameservers:{2001:4860:4860::8888,8.8.8.8},searches:{svc.cluster.local}}", dns)).
+		To(gomega.Equal(`{"nameservers":["2001:4860:4860::8888","8.8.8.8"],"searches":["svc.cluster.local"]}`))
+
+	// The same applies to nested and inline structs.
+	g.Expect(generate("{name:events,kafka:{bootstrapServers:{kafka-0.kafka:9092,kafka-1.kafka:9092}}}",
+		structNamed("Sink", []string{`json:"kafka"`, `json:"name"`}, field("Kafka", kafka), field("Name", stringType)))).
+		To(gomega.Equal(`{"kafka":{"bootstrapServers":["kafka-0.kafka:9092","kafka-1.kafka:9092"]},"name":"events"}`))
+	inline := types.NewField(token.NoPos, pkg, "KafkaConfig", kafka, true)
+	g.Expect(generate("{bootstrapServers:{kafka-0.kafka:9092,kafka-1.kafka:9092},topic:events}",
+		structNamed("Sink", []string{`json:",inline"`, `json:"topic"`}, inline, field("Topic", stringType)))).
+		To(gomega.Equal(`{"bootstrapServers":["kafka-0.kafka:9092","kafka-1.kafka:9092"],"topic":"events"}`))
+
+	// Other properties do not change.
+	g.Expect(generate("{replicas: 3, paused: false, image: nginx:1.25}", structNamed("Deploy", []string{`json:"replicas"`, `json:"paused"`, `json:"image"`},
+		field("Replicas", types.Typ[types.Int32]), field("Paused", types.Typ[types.Bool]), field("Image", stringType)))).
+		To(gomega.Equal(`{"image":"nginx:1.25","paused":false,"replicas":3}`))
+	g.Expect(generate("{labels:{app: nginx, tier: web}}", structNamed("Meta", []string{`json:"labels"`}, field("Labels", types.NewMap(stringType, stringType))))).
+		To(gomega.Equal(`{"labels":{"app":"nginx","tier":"web"}}`))
+
+	// A struct with its own MarshalJSON does not change, because it defines its own JSON form.
+	custom := structNamed("Endpoints", []string{`json:"bootstrapServers"`}, field("BootstrapServers", stringList))
+	custom.AddMethod(types.NewFunc(token.NoPos, pkg, "MarshalJSON",
+		types.NewSignatureType(types.NewVar(token.NoPos, nil, "", custom), nil, nil, nil, nil, false)))
+	g.Expect(generate(kafkaDefault, custom)).To(gomega.Equal(`{"bootstrapServers":{"kafka-0.kafka":9092,"kafka-1.kafka":9092}}`))
 }
 
 type defaultPriorityMarker struct {
