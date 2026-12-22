@@ -28,7 +28,7 @@ type VersionedResourceSpec struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:resource:singular=versionedresource
+// +kubebuilder:resource:singular=versionedresource,shortName=oldvr
 
 type VersionedResource struct {
 	metav1.TypeMeta   `json:",inline"`

@@ -17,8 +17,12 @@ limitations under the License.
 package markers
 
 import (
+	"cmp"
 	"go/ast"
 	"go/token"
+	"iter"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -36,7 +40,25 @@ type Collector struct {
 }
 
 // MarkerValues are all the values for some set of markers.
+//
+// Ranging over MarkerValues directly visits the markers in random order. Use
+// All when the order can change the output.
 type MarkerValues map[string][]any
+
+// All returns each marker name and value, sorted by name. Values of the same
+// marker keep their written order. Use it instead of ranging over the map so
+// the output is the same on every run.
+func (v MarkerValues) All() iter.Seq2[string, any] {
+	return func(yield func(string, any) bool) {
+		for _, name := range slices.Sorted(maps.Keys(v)) {
+			for _, val := range v[name] {
+				if !yield(name, val) {
+					return
+				}
+			}
+		}
+	}
+}
 
 // Get fetches the first value that for the given marker, returning
 // nil if no values are available.
@@ -99,7 +121,9 @@ func (c *Collector) MarkersInPackage(pkg *loader.Package) (map[ast.Node]MarkerVa
 func (c *Collector) parseMarkersInPackage(nodeMarkersRaw map[ast.Node][]markerComment) (map[ast.Node]MarkerValues, error) {
 	var errors []error
 	nodeMarkerValues := make(map[ast.Node]MarkerValues)
-	for node, markersRaw := range nodeMarkersRaw {
+	// Go through the nodes in source order, so errors are reported in the same order on every run.
+	for _, node := range nodesInSourceOrder(nodeMarkersRaw) {
+		markersRaw := nodeMarkersRaw[node]
 		var target TargetType
 		switch node.(type) {
 		case *ast.File:
@@ -158,8 +182,11 @@ func (c *Collector) associateFileMarkers(file *ast.File) map[ast.Node][]markerCo
 	lastFileMarkers := visitor.markersBetween(false, visitor.commentInd, len(visitor.allComments))
 	visitor.pkgMarkers = append(visitor.pkgMarkers, lastFileMarkers...)
 
-	// figure out if any type-level markers are actually package-level markers
-	for node, markers := range visitor.nodeMarkers {
+	// figure out if any type-level markers are actually package-level markers.
+	// Go through the types in source order, so the package-level markers we
+	// find are added in the same order on every run.
+	for _, node := range nodesInSourceOrder(visitor.nodeMarkers) {
+		markers := visitor.nodeMarkers[node]
 		_, isType := node.(*ast.TypeSpec)
 		if !isType {
 			continue
@@ -417,4 +444,11 @@ func associatedCommentsFor(node ast.Node) (docGroup *ast.CommentGroup, lastLineC
 	}
 
 	return docGroup, lastLineCommentGroup
+}
+
+// nodesInSourceOrder returns the nodes of the map sorted by their position in the source.
+func nodesInSourceOrder[V any](nodes map[ast.Node]V) []ast.Node {
+	return slices.SortedFunc(maps.Keys(nodes), func(a, b ast.Node) int {
+		return cmp.Compare(a.Pos(), b.Pos())
+	})
 }
