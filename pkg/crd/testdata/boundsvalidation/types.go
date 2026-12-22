@@ -38,7 +38,7 @@ type BoundsValidationList struct {
 }
 
 type BoundsValidationSpec struct {
-	// +k8s:maxItems=2
+	// +k8s:maxItems=2 # Bounds the CEL validation cost.
 	Items []string `json:"items"`
 
 	// +k8s:minimum=-2

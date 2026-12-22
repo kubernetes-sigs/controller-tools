@@ -849,6 +849,7 @@ type markerParser interface {
 // type specified in the definition.
 func (d *Definition) Parse(rawMarker string) (any, error) {
 	name, anonName, fields := splitMarker(rawMarker)
+	fields = stripInlineComment(fields, strings.HasPrefix(anonName, "k8s:"))
 
 	outPointer := reflect.New(d.Output)
 	out := reflect.Indirect(outPointer)
@@ -977,6 +978,38 @@ func MakeAnyTypeDefinition(name string, target TargetType, output any) (*Definit
 	defn.FieldNames = map[string]string{"": "Value"}
 	defn.Fields = map[string]Argument{"": defn.Fields["value"]}
 	return defn, nil
+}
+
+// stripInlineComment removes a trailing `# comment` from the arguments of a
+// marker, along with the whitespace before it.  A '#' inside a quoted or raw
+// string is never a comment.  Outside of strings it only starts a comment when
+// it follows whitespace, so values such as `^#[0-9a-f]+$` or `http://a/b#c`
+// are kept as written.  When anywhere is set, as for the `k8s:` markers read
+// by validation-gen, whitespace before the '#' is optional.
+// https://github.com/kubernetes/gengo/blob/25e2208e0dc371a827289e7faced19a2dbcd480b/v2/codetags/scanner.go#L69-L73
+func stripInlineComment(fields string, anywhere bool) string {
+	var quote byte
+	for i := 0; i < len(fields); i++ {
+		c := fields[i]
+		switch {
+		case quote == '`':
+			if c == '`' {
+				quote = 0
+			}
+		case quote == '"':
+			switch c {
+			case '\\':
+				i++
+			case '"':
+				quote = 0
+			}
+		case c == '"' || c == '`':
+			quote = c
+		case c == '#' && (anywhere || (i > 0 && (fields[i-1] == ' ' || fields[i-1] == '\t'))):
+			return strings.TrimSpace(fields[:i])
+		}
+	}
+	return fields
 }
 
 // splitMarker takes a marker in the form of `+a:b:c=arg,d=arg` and splits it

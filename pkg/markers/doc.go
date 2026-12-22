@@ -47,6 +47,13 @@ limitations under the License.
 // Note that the first form will not properly parse nested slices, but is
 // generally convenient and is the form used in many existing markers.
 //
+// A marker may end with a comment, as in `+path:to:marker=val # why`.  A `#`
+// starts a comment when it follows a space or tab and is not inside a quoted or
+// raw string.  The comment and the whitespace before it are not part of the
+// value.  A `#` with no whitespace before it, as in `^#[0-9a-f]+$`, is part of
+// the value.  For markers whose name starts with `k8s:`, whitespace before the
+// `#` is optional.
+//
 // Each of those argument types maps to the corresponding go type.  Pointers
 // mark optional fields (a struct tag, below, may also be used).  The empty
 // interface will match any type.
