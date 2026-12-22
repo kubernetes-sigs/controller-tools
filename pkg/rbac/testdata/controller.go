@@ -46,6 +46,12 @@ package controller
 // +kubebuilder:rbac:groups=not-deduplicate-resources,resources=another,verbs=list
 // +kubebuilder:rbac:groups=not-deduplicate-groups1,resources=some,verbs=get
 // +kubebuilder:rbac:groups=not-deduplicate-groups2,resources=some,verbs=list
+// +kubebuilder:rbac:groups=merge-verbs1,resources=foo,verbs=get
+// +kubebuilder:rbac:groups=merge-verbs2,resources=foo,verbs=get
+// +kubebuilder:rbac:groups=merge-verbs1;merge-verbs2,resources=foo,verbs=list
+// +kubebuilder:rbac:urls=/merge-verbs1,verbs=get
+// +kubebuilder:rbac:urls=/merge-verbs2,verbs=get
+// +kubebuilder:rbac:urls=/merge-verbs1;/merge-verbs2,verbs=list
 // +kubebuilder:rbac:urls=/url-to-duplicate,verbs=get
 // +kubebuilder:rbac:urls=/another/url-to-duplicate,verbs=get
 // +kubebuilder:rbac:groups=core,resources=deduplicate,verbs=list
