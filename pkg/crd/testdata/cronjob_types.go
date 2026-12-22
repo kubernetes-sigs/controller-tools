@@ -159,6 +159,12 @@ type CronJobSpec struct {
 	// +default="forty-two"
 	KubernetesDefaultedString string `json:"kubernetesDefaultedString"`
 
+	// This tests that a list default whose first item is an IPv6 address,
+	// as when a server listens on IPv6 first, stays a list.
+	// +kubebuilder:default={::,0.0.0.0}
+	// +optional
+	ListenAddresses []string `json:"listenAddresses,omitempty"`
+
 	// This tests that slice defaulting can be performed.
 	// +default=["a","b"]
 	KubernetesDefaultedSlice []string `json:"kubernetesDefaultedSlice"`
