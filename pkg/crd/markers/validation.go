@@ -92,11 +92,11 @@ var ValidationMarkers = mustMakeAllWithPrefix(validationPrefix, markers.Describe
 
 // TypeOnlyMarkers list type-specific validation markers (i.e. those markers that don't make sense on a field, and thus aren't in ValidationMarkers or FieldOnlyMarkers).
 var TypeOnlyMarkers = []*definitionWithHelp{
-	must(markers.MakeDefinition(ValidationAtMostOneOfPrefix, markers.DescribesType, AtMostOneOf(nil))).
+	must(markers.MakeDefinition(ValidationAtMostOneOfPrefix, markers.DescribesType, AtMostOneOf{})).
 		WithHelp(markers.SimpleHelp("CRD validation", "specifies a list of field names that must conform to the AtMostOneOf constraint.")),
-	must(markers.MakeDefinition(ValidationExactlyOneOfPrefix, markers.DescribesType, ExactlyOneOf(nil))).
+	must(markers.MakeDefinition(ValidationExactlyOneOfPrefix, markers.DescribesType, ExactlyOneOf{})).
 		WithHelp(markers.SimpleHelp("CRD validation", "specifies a list of field names that must conform to the ExactlyOneOf constraint.")),
-	must(markers.MakeDefinition(ValidationAtLeastOneOfPrefix, markers.DescribesType, AtLeastOneOf(nil))).
+	must(markers.MakeDefinition(ValidationAtLeastOneOfPrefix, markers.DescribesType, AtLeastOneOf{})).
 		WithHelp(markers.SimpleHelp("CRD validation", "specifies a list of field names that must conform to the AtLeastOneOf constraint.")),
 	must(markers.MakeDefinition(K8sEnumTag, markers.DescribesType, K8sEnum{})).
 		WithHelp(markers.SimpleHelp("CRD", "indicates that the given type is an enum; all const values of this type are considered values in the enum")),
@@ -751,8 +751,14 @@ type XValidation struct {
 //	    SecretRef *SecretRef
 //	}
 //
+// By default the constraint is enforced with a CEL rule. Set useOpenAPIValidation=true
+// to enforce it with OpenAPI schema validation instead, e.g. when the CEL rule would exceed
+// the CRD cost budget:
+//
+//	// +kubebuilder:validation:AtMostOneOf=foo;bar,useOpenAPIValidation=true
+//
 // +controllertools:marker:generateHelp:category="CRD validation"
-type AtMostOneOf []string
+type AtMostOneOf oneOfConstraint
 
 // ExactlyOneOf adds a validation constraint that allows at exactly one of the specified fields.
 //
@@ -767,8 +773,14 @@ type AtMostOneOf []string
 //	    GRPC *GRPCConfig
 //	}
 //
+// By default the constraint is enforced with a CEL rule. Set useOpenAPIValidation=true
+// to enforce it with OpenAPI schema validation instead, e.g. when the CEL rule would exceed
+// the CRD cost budget:
+//
+//	// +kubebuilder:validation:ExactlyOneOf=foo;bar,useOpenAPIValidation=true
+//
 // +controllertools:marker:generateHelp:category="CRD validation"
-type ExactlyOneOf []string
+type ExactlyOneOf oneOfConstraint
 
 // AtLeastOneOf adds a validation constraint that allows at least one of the specified fields.
 //
@@ -783,8 +795,56 @@ type ExactlyOneOf []string
 //	    Address *string
 //	}
 //
+// By default the constraint is enforced with a CEL rule. Set useOpenAPIValidation=true
+// to enforce it with OpenAPI schema validation instead, e.g. when the CEL rule would exceed
+// the CRD cost budget:
+//
+//	// +kubebuilder:validation:AtLeastOneOf=foo;bar,useOpenAPIValidation=true
+//
 // +controllertools:marker:generateHelp:category="CRD validation"
-type AtLeastOneOf []string
+type AtLeastOneOf oneOfConstraint
+
+// oneOfConstraint holds the arguments of the AtMostOneOf, ExactlyOneOf and AtLeastOneOf markers.
+type oneOfConstraint struct {
+	// Fields lists the names of the fields the constraint applies to.
+	Fields []string
+	// UseOpenAPIValidation enforces the constraint with OpenAPI oneOf/anyOf schemas
+	// instead of a CEL rule. OpenAPI validation is not subject to the CEL cost budget,
+	// at the expense of less descriptive error messages.
+	UseOpenAPIValidation bool `marker:",optional"`
+}
+
+// parseOneOfConstraint parses `field1;field2[,useOpenAPIValidation=true]`, keeping the
+// anonymous fields syntax of the oneOf markers while allowing named options after it.
+func parseOneOfConstraint(name, restFields string) (oneOfConstraint, error) {
+	def, err := markers.MakeDefinition(name, markers.DescribesType, oneOfConstraint{})
+	if err != nil {
+		return oneOfConstraint{}, err
+	}
+	val, err := def.Parse("+" + name + ":fields=" + restFields)
+	if err != nil {
+		return oneOfConstraint{}, err
+	}
+	return val.(oneOfConstraint), nil
+}
+
+func (m *AtMostOneOf) ParseMarker(_, name, restFields string) error {
+	c, err := parseOneOfConstraint(name, restFields)
+	*m = AtMostOneOf(c)
+	return err
+}
+
+func (m *ExactlyOneOf) ParseMarker(_, name, restFields string) error {
+	c, err := parseOneOfConstraint(name, restFields)
+	*m = ExactlyOneOf(c)
+	return err
+}
+
+func (m *AtLeastOneOf) ParseMarker(_, name, restFields string) error {
+	c, err := parseOneOfConstraint(name, restFields)
+	*m = AtLeastOneOf(c)
+	return err
+}
 
 func (m Maximum) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
 	if !hasNumericType(schema) {
@@ -1074,13 +1134,20 @@ func (XValidation) ApplyPriority() ApplyPriority {
 	return ApplyPriorityDefault
 }
 
-func (fields AtMostOneOf) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
-	if len(fields) == 0 {
+func (m AtMostOneOf) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
+	if len(m.Fields) == 0 {
+		return nil
+	}
+	if m.UseOpenAPIValidation {
+		// exactly one field is set, or none of them is.
+		required := fieldsToRequiredSchemas(m.Fields)
+		oneOf := append([]apiextensionsv1.JSONSchemaProps{{Not: &apiextensionsv1.JSONSchemaProps{AnyOf: required}}}, required...)
+		schema.AllOf = append(schema.AllOf, apiextensionsv1.JSONSchemaProps{OneOf: oneOf})
 		return nil
 	}
 	xvalidation := XValidation{
-		Rule:    fmt.Sprintf("%s <= 1", fieldsToOneOfSumExpr(fields)),
-		Message: fmt.Sprintf("at most one of the fields in %v may be set", fields),
+		Rule:    fmt.Sprintf("%s <= 1", fieldsToOneOfSumExpr(m.Fields)),
+		Message: fmt.Sprintf("at most one of the fields in %v may be set", m.Fields),
 	}
 	return xvalidation.ApplyToSchema(ctx, schema)
 }
@@ -1090,13 +1157,17 @@ func (AtMostOneOf) ApplyPriority() ApplyPriority {
 	return XValidation{}.ApplyPriority() + 1
 }
 
-func (fields ExactlyOneOf) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
-	if len(fields) == 0 {
+func (m ExactlyOneOf) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
+	if len(m.Fields) == 0 {
+		return nil
+	}
+	if m.UseOpenAPIValidation {
+		schema.AllOf = append(schema.AllOf, apiextensionsv1.JSONSchemaProps{OneOf: fieldsToRequiredSchemas(m.Fields)})
 		return nil
 	}
 	xvalidation := XValidation{
-		Rule:    fmt.Sprintf("%s == 1", fieldsToOneOfSumExpr(fields)),
-		Message: fmt.Sprintf("exactly one of the fields in %v must be set", fields),
+		Rule:    fmt.Sprintf("%s == 1", fieldsToOneOfSumExpr(m.Fields)),
+		Message: fmt.Sprintf("exactly one of the fields in %v must be set", m.Fields),
 	}
 	return xvalidation.ApplyToSchema(ctx, schema)
 }
@@ -1106,13 +1177,17 @@ func (ExactlyOneOf) ApplyPriority() ApplyPriority {
 	return AtMostOneOf{}.ApplyPriority() + 1
 }
 
-func (fields AtLeastOneOf) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
-	if len(fields) == 0 {
+func (m AtLeastOneOf) ApplyToSchema(ctx *SchemaContext, schema *apiextensionsv1.JSONSchemaProps) error {
+	if len(m.Fields) == 0 {
+		return nil
+	}
+	if m.UseOpenAPIValidation {
+		schema.AllOf = append(schema.AllOf, apiextensionsv1.JSONSchemaProps{AnyOf: fieldsToRequiredSchemas(m.Fields)})
 		return nil
 	}
 	xvalidation := XValidation{
-		Rule:    fieldsToOneOfOrExpr(fields),
-		Message: fmt.Sprintf("at least one of the fields in %v must be set", fields),
+		Rule:    fieldsToOneOfOrExpr(m.Fields),
+		Message: fmt.Sprintf("at least one of the fields in %v must be set", m.Fields),
 	}
 	return xvalidation.ApplyToSchema(ctx, schema)
 }
@@ -1120,6 +1195,15 @@ func (fields AtLeastOneOf) ApplyToSchema(ctx *SchemaContext, schema *apiextensio
 func (AtLeastOneOf) ApplyPriority() ApplyPriority {
 	// explicitly go after ExactlyOneOf markers so that the ordering is deterministic
 	return ExactlyOneOf{}.ApplyPriority() + 1
+}
+
+// fieldsToRequiredSchemas returns one schema per field, each requiring that field to be set.
+func fieldsToRequiredSchemas(fields []string) []apiextensionsv1.JSONSchemaProps {
+	schemas := make([]apiextensionsv1.JSONSchemaProps, 0, len(fields))
+	for _, f := range fields {
+		schemas = append(schemas, apiextensionsv1.JSONSchemaProps{Required: []string{f}})
+	}
+	return schemas
 }
 
 // fieldsToOneOfSumExpr returns a CEL expression that evaluates to the count of
