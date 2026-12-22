@@ -18,6 +18,7 @@ package markers
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -375,18 +376,32 @@ func guessType(scanner *sc.Scanner, raw string, allowSlice bool) *Argument {
 		//    "100Mi", "2024-01-15" start with a valid numeric token but
 		//    contain additional characters and must be treated as strings.
 		if !hadScanError && (nextTok == sc.Int || nextTok == sc.Float) {
+			// keep the token text: peeking past spaces clears it.
+			numberText := subScanner.TokenText()
 			followTok := peekNoSpace(subScanner)
 			if followTok == ',' || followTok == ';' || followTok == sc.EOF || followTok == '}' {
-				if nextTok == sc.Int {
-					return &Argument{Type: IntType}
+				if arg := numberArgument(nextTok, numberText); arg != nil {
+					return arg
 				}
-				return &Argument{Type: NumberType}
 			}
 		}
 	}
 
 	// otherwise assume bare strings
 	return &Argument{Type: StringType}
+}
+
+// numberArgument returns the number type of a whole numeric token, or nil
+// when the token is text that only looks like a number: a float too large for
+// a float64, such as the short commit SHA `4e81234`.
+func numberArgument(tok rune, text string) *Argument {
+	if tok == sc.Int {
+		return &Argument{Type: IntType}
+	}
+	if _, err := strconv.ParseFloat(text, 64); errors.Is(err, strconv.ErrRange) {
+		return nil
+	}
+	return &Argument{Type: NumberType}
 }
 
 // parseString parses either of the two accepted string forms (quoted, or bare tokens).

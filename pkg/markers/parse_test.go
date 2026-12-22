@@ -82,6 +82,10 @@ var _ = Describe("Parsing", func() {
 		})
 
 		It("should work with fiddled field names", parseTestCase{reg: &reg, raw: "+testing:custom={hi}", output: CustomType{Value: []string{"hi"}}}.Run)
+		It("should parse a short commit SHA that reads as a too large float as text", parseTestCase{reg: &reg, raw: "+testing:custom=4e81234", output: CustomType{Value: "4e81234"}}.Run)
+		It("should parse a short commit SHA in a map as text", parseTestCase{reg: &reg, raw: "+testing:custom={commit: 4e81234}", output: CustomType{Value: map[string]any{"commit": "4e81234"}}}.Run)
+		It("should parse a short commit SHA in a list as text", parseTestCase{reg: &reg, raw: "+testing:custom={main,4e81234}", output: CustomType{Value: []string{"main", "4e81234"}}}.Run)
+		It("should still parse a float with an exponent as a number", parseTestCase{reg: &reg, raw: "+testing:custom=1e3", output: CustomType{Value: 1000.0}}.Run)
 
 		It("should parse name-only markers", parseTestCase{reg: &reg, raw: "+testing:empty", output: struct{}{}}.Run)
 
