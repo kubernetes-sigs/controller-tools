@@ -684,6 +684,9 @@ func structToSchema(ctx *schemaContext, structType *ast.StructType) *apiextensio
 		propSchema.Description = field.Doc
 
 		applyMarkers(ctx, field.Markers, propSchema, field.RawField)
+		if err := applyUpdateMarkers(ctx, field, fieldName, inline, props, propSchema); err != nil {
+			ctx.pkg.AddError(loader.ErrFromNode(err, field.RawField))
+		}
 
 		if inline {
 			props.AllOf = append(props.AllOf, *propSchema)
