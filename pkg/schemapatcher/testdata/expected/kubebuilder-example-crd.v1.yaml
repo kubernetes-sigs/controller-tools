@@ -48,3 +48,15 @@ spec:
                 foo:
                   description: foo contains foo.
                   type: string
+                raw:
+                  description: raw holds any JSON value.
+                  x-kubernetes-preserve-unknown-fields: true
+                rawList:
+                  description: rawList holds a list of any JSON values.
+                  type: array
+                  items:
+                    x-kubernetes-preserve-unknown-fields: true
+                rawObject:
+                  description: rawObject holds a JSON object with any fields.
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
