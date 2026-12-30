@@ -510,12 +510,14 @@ func mapToSchema(ctx *schemaContext, mapType *ast.MapType) *apiextensionsv1.JSON
 	// check that we've got a type that actually corresponds to a string, or that
 	// implements encoding.TextMarshaler (in which case it serializes to a string,
 	// just like text-marshaler-implementing field types do).
+	// encoding/json checks the map key type itself, without taking its address,
+	// so pointer-receiver implementations are not usable here.
 	keyInfo := keyType
 	for keyInfo != nil {
 		switch typedKey := keyInfo.(type) {
 		case *types.Basic:
 			if typedKey.Info()&types.IsString == 0 {
-				if implements(keyType, textMarshaler) {
+				if types.Implements(keyType, textMarshaler) {
 					keyInfo = nil // stop iterating
 					break
 				}
@@ -526,7 +528,7 @@ func mapToSchema(ctx *schemaContext, mapType *ast.MapType) *apiextensionsv1.JSON
 		case *types.Named:
 			keyInfo = typedKey.Underlying()
 		default:
-			if implements(keyType, textMarshaler) {
+			if types.Implements(keyType, textMarshaler) {
 				keyInfo = nil // stop iterating
 				break
 			}

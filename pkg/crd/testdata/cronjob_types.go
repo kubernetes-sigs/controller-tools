@@ -800,11 +800,11 @@ func (u *URL2) String() string {
 // operator code can can work with the URL struct.
 type URL3 struct{ url.URL }
 
-var _ encoding.TextMarshaler = (*URL3)(nil)
+var _ encoding.TextMarshaler = URL3{}
 
 // MarshalText implements [encoding.TextMarshaler].
-func (u *URL3) MarshalText() (text []byte, err error) {
-	return u.MarshalBinary()
+func (u URL3) MarshalText() (text []byte, err error) {
+	return u.URL.MarshalBinary()
 }
 
 // URL4 is newtype around [net/url.URL]. It implements [encoding.TextMarshaler]

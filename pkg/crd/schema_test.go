@@ -139,8 +139,15 @@ const textMarshalerKeyPackage = `
 	// nonStringKey is a struct that does not implement encoding.TextMarshaler.
 	type nonStringKey struct{}
 
+	// pointerTextKey implements encoding.TextMarshaler only on its pointer
+	// type, which encoding/json cannot use for map keys.
+	type pointerTextKey struct{}
+
+	func (*pointerTextKey) MarshalText() ([]byte, error) { return nil, nil }
+
 	type TextMarshalerKeyMap map[textKey]string
 	type NonStringKeyMap map[nonStringKey]string
+	type PointerTextMarshalerKeyMap map[pointerTextKey]string
 `
 
 // Test_Schema_MapOfTextMarshalerKey verifies that a map keyed by a type that
@@ -169,6 +176,17 @@ func Test_Schema_MapOfNonStringKey(t *testing.T) {
 	g := gomega.NewWithT(t)
 
 	_, pkg := transformPackage(t, textMarshalerKeyPackage, "NonStringKeyMap")
+	g.Expect(pkg.Errors).ToNot(gomega.BeEmpty())
+	g.Expect(pkg.Errors[0].Msg).To(gomega.ContainSubstring("map keys must be strings"))
+}
+
+// Test_Schema_MapOfPointerReceiverTextMarshalerKey verifies that a struct key
+// that only implements encoding.TextMarshaler on a pointer receiver is
+// rejected, because encoding/json cannot call pointer methods on map keys.
+func Test_Schema_MapOfPointerReceiverTextMarshalerKey(t *testing.T) {
+	g := gomega.NewWithT(t)
+
+	_, pkg := transformPackage(t, textMarshalerKeyPackage, "PointerTextMarshalerKeyMap")
 	g.Expect(pkg.Errors).ToNot(gomega.BeEmpty())
 	g.Expect(pkg.Errors[0].Msg).To(gomega.ContainSubstring("map keys must be strings"))
 }
