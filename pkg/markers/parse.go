@@ -565,26 +565,7 @@ func (a *Argument) parse(scanner *sc.Scanner, raw string, out reflect.Value, inS
 
 		castAndSet(out, reflect.ValueOf(val))
 	case IntType:
-		nextChar := scanner.Peek()
-		isNegative := false
-		if nextChar == '-' {
-			isNegative = true
-			scanner.Scan() // eat the '-'
-		}
-		if !expect(scanner, sc.Int, "integer") {
-			return
-		}
-		// TODO(directxman12): respect the size when parsing
-		text := scanner.TokenText()
-		if isNegative {
-			text = "-" + text
-		}
-		val, err := strconv.Atoi(text)
-		if err != nil {
-			scanner.Error(scanner, fmt.Sprintf("unable to parse integer: %v", err))
-			return
-		}
-		castAndSet(out, reflect.ValueOf(val))
+		a.parseInt(scanner, out)
 	case StringType:
 		// strings are a bit weird -- the "easy" case is quoted strings (tokenized as strings),
 		// the "hard" case (present for backwards compat) is a bare sequence of tokens that aren't
@@ -639,6 +620,32 @@ func (a *Argument) parse(scanner *sc.Scanner, raw string, out reflect.Value, inS
 		// maps are {string: val, string: val, string: val}
 		a.parseMap(scanner, raw, out)
 	}
+}
+
+func (a *Argument) parseInt(scanner *sc.Scanner, out reflect.Value) {
+	nextChar := scanner.Peek()
+	isNegative := false
+	if nextChar == '-' {
+		isNegative = true
+		scanner.Scan() // eat the '-'
+	}
+	if !expect(scanner, sc.Int, "integer") {
+		return
+	}
+	text := scanner.TokenText()
+	if isNegative {
+		text = "-" + text
+	}
+	bitSize := 0 // untyped values parse as int
+	if out.Kind() != reflect.Interface {
+		bitSize = out.Type().Bits()
+	}
+	val, err := strconv.ParseInt(text, 10, bitSize)
+	if err != nil {
+		scanner.Error(scanner, fmt.Sprintf("unable to parse integer: %v", err))
+		return
+	}
+	castAndSet(out, reflect.ValueOf(int(val)))
 }
 
 // Parse attempts to consume the argument from the given scanner (based on the given

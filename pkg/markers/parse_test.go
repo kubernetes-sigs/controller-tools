@@ -50,6 +50,15 @@ type allOptionalStruct struct {
 	OptInt *int
 }
 
+type int32Struct struct {
+	Val   int32 `marker:",optional"`
+	Ptr   *int32
+	Slice []int32          `marker:",optional"`
+	Map   map[string]int32 `marker:",optional"`
+	Int   int              `marker:",optional"`
+	Any   any              `marker:",optional"`
+}
+
 type CustomType struct {
 	Value any
 }
@@ -67,6 +76,7 @@ var _ = Describe("Parsing", func() {
 			mustDefine(reg, "testing:raw", DescribesPackage, RawArguments(""))
 			mustDefine(reg, "testing:multiField", DescribesPackage, multiFieldStruct{})
 			mustDefine(reg, "testing:allOptional", DescribesPackage, allOptionalStruct{})
+			mustDefine(reg, "testing:int32", DescribesPackage, int32Struct{})
 			mustDefine(reg, "testing:anonymousOptional", DescribesPackage, (*int)(nil))
 			mustDefine(reg, "testing:multi:segment", DescribesPackage, 0)
 			mustDefine(reg, "testing:parent", DescribesPackage, allOptionalStruct{})
@@ -154,6 +164,39 @@ var _ = Describe("Parsing", func() {
 		})
 
 		It("should support markers with multiple segments in the name", parseTestCase{reg: &reg, raw: "+testing:multi:segment=42", output: 42}.Run)
+
+		Context("when parsing int32 values", func() {
+			minInt32 := int32(-2147483648)
+			It("should accept boundary values in all supported destinations", parseTestCase{
+				reg: &reg,
+				raw: `+testing:int32:val=2147483647,ptr=-2147483648,slice={2147483647,-2147483648},map={max:2147483647,min:-2147483648},int=42,any=42`,
+				output: int32Struct{
+					Val:   2147483647,
+					Ptr:   &minInt32,
+					Slice: []int32{2147483647, -2147483648},
+					Map:   map[string]int32{"max": 2147483647, "min": -2147483648},
+					Int:   42,
+					Any:   42,
+				},
+			}.Run)
+			It("should reject out-of-range values", func() {
+				defn := reg.Lookup("+testing:int32", DescribesPackage)
+				Expect(defn).NotTo(BeNil())
+				for _, raw := range []string{
+					"+testing:int32:val=2147483648",
+					"+testing:int32:val=-2147483649",
+					"+testing:int32:val=4294967297",
+					"+testing:int32:ptr=4294967297",
+					"+testing:int32:slice={1,4294967297}",
+					"+testing:int32:map={x:4294967297}",
+				} {
+					_, err := defn.Parse(raw)
+					Expect(err).To(HaveOccurred(), raw)
+					Expect(err.Error()).To(ContainSubstring("unable to parse integer"), raw)
+					Expect(err.Error()).To(ContainSubstring("value out of range"), raw)
+				}
+			})
+		})
 
 		Context("when dealing with disambiguating anonymous markers", func() {
 			It("should favor the shorter-named one", parseTestCase{reg: &reg, raw: "+testing:parent", output: allOptionalStruct{}}.Run)
