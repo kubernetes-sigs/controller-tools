@@ -1,0 +1,30 @@
+name: Notify projects about breaking changes and design proposals
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  notify:
+    if: github.event_name == 'pull_request_target' || startsWith(github.event.issue.title, '⚠') || startsWith(github.event.issue.title, ':warning:')
+    concurrency:
+      group: breaking-change-notification-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag=v7.0.1
+        with:
+          # Read the notifier and subscriptions from the base repository.
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - name: Mention subscribed maintainers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash hack/notify-breaking-change.sh

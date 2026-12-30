@@ -3,7 +3,46 @@
 
 # Kubernetes controller-tools Project
 
-The Kubernetes controller-tools Project is a set of go libraries for building Controllers.
+The Kubernetes controller-tools project provides a set of Go libraries for building controllers. Its `controller-gen` tool generates Go code and Kubernetes manifests from Go types and markers.
+
+controller-tools is part of the [Kubebuilder framework](https://github.com/kubernetes-sigs/kubebuilder/blob/master/README.md), introduced as an [SDK for building and publishing Kubernetes APIs and controllers](https://kubernetes.io/blog/2018/08/10/introducing-kubebuilder-an-sdk-for-building-kubernetes-apis-using-crds/). The [Kubebuilder CLI](https://github.com/kubernetes-sigs/kubebuilder/blob/master/README.md) scaffolds a Go project. As you define your APIs and implement your controllers, you can declare validation rules on Go types and RBAC permissions alongside the controller code that needs them. `controller-gen` uses those declarations to generate CRD schemas and RBAC manifests. [controller-runtime](https://github.com/kubernetes-sigs/controller-runtime) provides the libraries you use to build and run those controllers and webhooks.
+
+You can use controller-tools on its own or alongside controller-runtime, whether or not you scaffold your project with the Kubebuilder CLI.
+
+## Usage examples
+
+Run these commands from the root of your Go project. Each prints the generated manifest.
+
+### API example
+
+To require a nonnegative replica count, add a marker to the field in your API type.
+
+```go
+type RolloutSpec struct {
+	// +kubebuilder:validation:Minimum=0
+	Replicas int32 `json:"replicas"`
+}
+```
+
+```sh
+controller-gen crd paths=./... output:stdout
+```
+
+The generated CRD includes `minimum: 0` in the schema for `spec.replicas`.
+
+### Controller example
+
+If your controller reads Deployments, declare the permissions it needs in a standalone comment in its Go file.
+
+```go
+// +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch
+```
+
+```sh
+controller-gen rbac:roleName=manager-role paths=./... output:stdout
+```
+
+The generated ClusterRole, `manager-role`, includes a rule allowing `get`, `list`, and `watch` on Deployments.
 
 ## Development
 
@@ -30,15 +69,23 @@ Compatible k8s.io/*, client-go and minimum Go versions can be looked up in our [
 | CT v0.20 |        v0.35        |        1.25        |
 | CT v0.19 |        v0.34        |        1.24        |
 
+
 ## Community, discussion, contribution, and support
 
 Learn how to engage with the Kubernetes community on the [community page](http://kubernetes.io/community/).
 
-controller-tools is a subproject of [sig apimachinery](https://github.com/kubernetes/community/tree/main/sig-api-machinery#server-sdk).
+controller-tools is a subproject of [sig apimachinery](https://github.com/kubernetes/community/tree/main/sig-api-machinery#server-sdk). Kubebuilder, controller-tools, and controller-runtime are maintained independently.
 
-You can reach the maintainers of this project at:
+The [controller-tools OWNERS file](OWNERS) lists the reviewers and approvers for this repository.
 
-- Slack channel: [#controller-runtime](http://slack.k8s.io/#controller-runtime)
+You can reach the maintainers at:
+
+- controller-tools: [#sig-apimachinery-dev-tools](http://slack.k8s.io/#sig-apimachinery-dev-tools)
+- controller-runtime: [#controller-runtime](http://slack.k8s.io/#controller-runtime)
+- Kubebuilder: [#kubebuilder](http://slack.k8s.io/#kubebuilder)
+- Kubebuilder mailing list: [kubebuilder@googlegroups.com](https://groups.google.com/forum/#!forum/kubebuilder)
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to learn how to contribute.
 
 ### Code of conduct
 
