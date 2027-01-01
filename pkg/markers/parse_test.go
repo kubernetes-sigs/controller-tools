@@ -149,6 +149,13 @@ var _ = Describe("Parsing", func() {
 				By("trying to parse the marker")
 				_, err := defn.Parse(raw)
 				Expect(err).To(HaveOccurred())
+
+				By("checking that the missing arguments are reported sorted by name, on every run")
+				Expect(err.Error()).To(MatchRegexp(`(?s)"any".*"bool".*"int".*"other"`))
+				for range 20 {
+					_, again := defn.Parse(raw)
+					Expect(again).To(MatchError(err.Error()))
+				}
 			})
 			It("shouldn't require any arguments to an optional-valued marker", parseTestCase{reg: &reg, raw: "+testing:allOptional", output: allOptionalStruct{}}.Run)
 		})

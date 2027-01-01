@@ -17,6 +17,8 @@ limitations under the License.
 package markers_test
 
 import (
+	"slices"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	. "sigs.k8s.io/controller-tools/pkg/markers"
@@ -85,6 +87,23 @@ var _ = Describe("Collecting", func() {
 
 			By("checking that it doesn't contain any markers it's not supposed to")
 			Expect(pkgMarkers).To(HaveKeyWithValue("testing:pkglvl", Not(ContainElement(ContainSubstring("not here")))))
+		})
+
+		It("should return package-level markers in the same order on every run", func() {
+			pkgMarkers, err := PackageMarkers(col, fakePkg)
+			Expect(err).NotTo(HaveOccurred())
+			expected := pkgMarkers["testing:pkglvl"]
+
+			By("checking that markers moved from types keep their source order")
+			Expect(expected).To(ContainElements("here reassociated", "here reassociated no godoc"))
+			Expect(slices.Index(expected, any("here reassociated"))).To(BeNumerically("<", slices.Index(expected, any("here reassociated no godoc"))))
+
+			By("collecting the markers again with new collectors")
+			for range 20 {
+				again, err := PackageMarkers(&Collector{Registry: col.Registry}, fakePkg)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(again["testing:pkglvl"]).To(Equal(expected))
+			}
 		})
 	})
 
@@ -232,5 +251,46 @@ foo:
 			Expect(markersByField).To(HaveKeyWithValue(fieldPath{typ: "Foo", field: "WithoutGodoc"},
 				HaveKeyWithValue("testing:fieldlvl", Not(ContainElement("not here after field")))))
 		})
+	})
+})
+
+var _ = Describe("MarkerValues", func() {
+	It("should return markers sorted by name, with values in written order", func() {
+		values := MarkerValues{
+			"kubebuilder:validation:XValidation": {"first rule", "second rule"},
+			"k8s:immutable":                      {"immutable"},
+			"kubebuilder:validation:Maximum":     {"maximum"},
+		}
+
+		// Map iteration order is random, so check it many times.
+		for range 100 {
+			var names []string
+			var vals []any
+			for name, val := range values.All() {
+				names = append(names, name)
+				vals = append(vals, val)
+			}
+			Expect(names).To(Equal([]string{
+				"k8s:immutable",
+				"kubebuilder:validation:Maximum",
+				"kubebuilder:validation:XValidation",
+				"kubebuilder:validation:XValidation",
+			}))
+			Expect(vals).To(Equal([]any{"immutable", "maximum", "first rule", "second rule"}))
+		}
+	})
+
+	It("should stop early when the loop breaks", func() {
+		values := MarkerValues{
+			"k8s:immutable":                  {"immutable"},
+			"kubebuilder:validation:Maximum": {"maximum"},
+		}
+
+		var names []string
+		for name := range values.All() {
+			names = append(names, name)
+			break
+		}
+		Expect(names).To(Equal([]string{"k8s:immutable"}))
 	})
 })

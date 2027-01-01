@@ -11,6 +11,8 @@ spec:
     kind: VersionedResource
     listKind: VersionedResourceList
     plural: versionedresources
+    shortNames:
+    - vr
     singular: versionedresource
   scope: Namespaced
   versions:
