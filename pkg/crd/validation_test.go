@@ -229,6 +229,62 @@ spec:
 `,
 			wantErr: `spec.typeWithOmitZeroAtLeastOneOf: Invalid value: at least one of the fields in [c d] must be set`,
 		},
+		{
+			name: "satisfies OpenAPI AtMostOneOf, ExactlyOneOf and AtLeastOneOf constraints",
+			obj: `---
+kind: Oneof
+apiVersion: testdata.kubebuilder.io/v1beta1
+metadata:
+  name: test
+spec:
+  typeWithOpenAPIOneOfs:
+    c: "c"
+    e: "e"
+    f: "f"
+`,
+		},
+		{
+			name: "OpenAPI AtMostOneOf constraint violated by specifying both fields",
+			obj: `---
+kind: Oneof
+apiVersion: testdata.kubebuilder.io/v1beta1
+metadata:
+  name: test
+spec:
+  typeWithOpenAPIOneOfs:
+    a: "a"
+    b: "b"
+    c: "c"
+    e: "e"
+`,
+			wantErr: `"spec.typeWithOpenAPIOneOfs" must validate one and only one schema (oneOf). Found 2 valid alternatives`,
+		},
+		{
+			name: "OpenAPI ExactlyOneOf constraint violated by specifying no field",
+			obj: `---
+kind: Oneof
+apiVersion: testdata.kubebuilder.io/v1beta1
+metadata:
+  name: test
+spec:
+  typeWithOpenAPIOneOfs:
+    e: "e"
+`,
+			wantErr: `"spec.typeWithOpenAPIOneOfs" must validate one and only one schema (oneOf). Found none valid`,
+		},
+		{
+			name: "OpenAPI AtLeastOneOf constraint violated by specifying no field",
+			obj: `---
+kind: Oneof
+apiVersion: testdata.kubebuilder.io/v1beta1
+metadata:
+  name: test
+spec:
+  typeWithOpenAPIOneOfs:
+    c: "c"
+`,
+			wantErr: `"spec.typeWithOpenAPIOneOfs" must validate at least one schema (anyOf)`,
+		},
 	}
 
 	validator, err := newValidator(t.Context(), "./testdata/testdata.kubebuilder.io_oneofs.yaml")

@@ -46,6 +46,8 @@ type OneofSpec struct {
 
 	TypeWithOmitZeroAtLeastOneOf *TypeWithOmitZeroAtLeastOneOf `json:"typeWithOmitZeroAtLeastOneOf,omitempty"`
 
+	TypeWithOpenAPIOneOfs *TypeWithOpenAPIOneOfs `json:"typeWithOpenAPIOneOfs,omitempty"`
+
 	FirstCustomTypeAlias CustomTypeAlias `json:"firstCustomTypeAlias,omitempty"`
 
 	// This verifies if the custom type alias XValidation is not duplicated.
@@ -125,6 +127,20 @@ type TypeWithOmitZeroExact struct {
 type TypeWithOmitZeroAtLeastOneOf struct {
 	C *string `json:"c,omitzero"`
 	D *string `json:"d,omitzero"`
+}
+
+// +kubebuilder:validation:AtMostOneOf=a;b,useOpenAPIValidation=true
+// +kubebuilder:validation:ExactlyOneOf=c;d,useOpenAPIValidation=true
+// +kubebuilder:validation:AtLeastOneOf=e;f,useOpenAPIValidation=true
+type TypeWithOpenAPIOneOfs struct {
+	A *string `json:"a,omitempty"`
+	B *string `json:"b,omitempty"`
+
+	C *string `json:"c,omitempty"`
+	D *string `json:"d,omitempty"`
+
+	E *string `json:"e,omitempty"`
+	F *string `json:"f,omitempty"`
 }
 
 // CustomTypeAlias is a custom alias
