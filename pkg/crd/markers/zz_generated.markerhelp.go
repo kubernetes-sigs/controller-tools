@@ -593,6 +593,17 @@ func (UnservedVersion) Help() *markers.DefinitionHelp {
 	}
 }
 
+func (Update) Help() *markers.DefinitionHelp {
+	return &markers.DefinitionHelp{
+		Category: "CRD validation",
+		DetailedHelp: markers.DetailedHelp{
+			Summary: "restricts how a field can change after creation.",
+			Details: "Repeat the marker to apply multiple constraints. NoSet prevents setting an\nunset field, NoUnset prevents clearing a set field, and NoModify prevents\nchanging one set value to another. For non-pointer scalars, the zero value\nis unset. For pointers, only an absent or null value is unset. Non-pointer\nstructs support only NoModify.\n\nLists and maps treat empty and absent values as unset. They support NoSet,\nNoUnset, NoAddItem, and NoRemoveItem, but not NoModify. NoAddItem and\nNoRemoveItem check map keys, set elements, or associative list keys. For\nlists, declare listType=set or listType=map with listMapKey; k8s:unique alone\ndoes not define CRD list topology. Bound collection sizes to keep CEL rule\ncosts within API server limits.\n\nTransition rules do not run when the old or new enclosing object is absent.\nThe API server rejects transition rules beneath lists that cannot correlate\nold and new items, such as atomic lists.\n\nExamples:\n\n\t// Once the object exists, an unset field cannot be set.\n\t// +k8s:update=NoSet\n\tAtCreationOnly *string `json:\"atCreationOnly,omitempty\"`\n\n\t// May be set on create or update, but cannot then be changed or cleared.\n\t// +k8s:update=NoModify\n\t// +k8s:update=NoUnset\n\tSetOnce *string `json:\"setOnce,omitempty\"`",
+		},
+		FieldHelp: map[string]markers.DetailedHelp{},
+	}
+}
+
 func (XEmbeddedResource) Help() *markers.DefinitionHelp {
 	return &markers.DefinitionHelp{
 		Category: "CRD validation",
