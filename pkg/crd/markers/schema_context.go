@@ -17,6 +17,8 @@ limitations under the License.
 package markers
 
 import (
+	"go/types"
+
 	"sigs.k8s.io/controller-tools/pkg/loader"
 	"sigs.k8s.io/controller-tools/pkg/markers"
 )
@@ -27,4 +29,7 @@ import (
 type SchemaContext struct {
 	Package  *loader.Package
 	TypeInfo *markers.TypeInfo
+	// FieldType is the Go type of the field the markers are on. It is nil
+	// for markers on a type.
+	FieldType types.Type
 }
