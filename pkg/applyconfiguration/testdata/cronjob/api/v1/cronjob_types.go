@@ -891,10 +891,44 @@ type ClusterScopedResourceList struct {
 	Items           []ClusterScopedResource `json:"items"`
 }
 
+// NamedBytes is a named byte slice.
+type NamedBytes []byte
+
 // NoMarkerJobSpec defines the desired state of NoMarkerJob
 type NoMarkerJobSpec struct {
 	// Suspend tells the controller to suspend the job.
 	Suspend *bool `json:"suspend,omitempty"`
+
+	// rawJSON holds any JSON value.
+	// +optional
+	RawJSON json.RawMessage `json:"rawJSON,omitempty"`
+
+	// rawJSONPreserved holds any JSON value.
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +optional
+	RawJSONPreserved json.RawMessage `json:"rawJSONPreserved,omitempty"`
+
+	// rawJSONObject holds a JSON object with any fields.
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +kubebuilder:validation:Type=object
+	// +optional
+	RawJSONObject json.RawMessage `json:"rawJSONObject,omitempty"`
+
+	// rawJSONPointer points to any JSON value.
+	// +optional
+	RawJSONPointer *json.RawMessage `json:"rawJSONPointer,omitempty"`
+
+	// rawJSONList holds a list of any JSON values.
+	// +optional
+	RawJSONList []json.RawMessage `json:"rawJSONList,omitempty"`
+
+	// rawJSONMap maps names to any JSON values.
+	// +optional
+	RawJSONMap map[string]json.RawMessage `json:"rawJSONMap,omitempty"`
+
+	// namedBytes holds bytes as a base64 string.
+	// +optional
+	NamedBytes NamedBytes `json:"namedBytes,omitempty"`
 }
 
 // +kubebuilder:object:root=true

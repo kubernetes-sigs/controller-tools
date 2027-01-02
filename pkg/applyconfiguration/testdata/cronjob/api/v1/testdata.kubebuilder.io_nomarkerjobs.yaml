@@ -41,6 +41,33 @@ spec:
           spec:
             description: NoMarkerJobSpec defines the desired state of NoMarkerJob
             properties:
+              namedBytes:
+                description: namedBytes holds bytes as a base64 string.
+                format: byte
+                type: string
+              rawJSON:
+                description: rawJSON holds any JSON value.
+                x-kubernetes-preserve-unknown-fields: true
+              rawJSONList:
+                description: rawJSONList holds a list of any JSON values.
+                items:
+                  x-kubernetes-preserve-unknown-fields: true
+                type: array
+              rawJSONMap:
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
+                description: rawJSONMap maps names to any JSON values.
+                type: object
+              rawJSONObject:
+                description: rawJSONObject holds a JSON object with any fields.
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              rawJSONPointer:
+                description: rawJSONPointer points to any JSON value.
+                x-kubernetes-preserve-unknown-fields: true
+              rawJSONPreserved:
+                description: rawJSONPreserved holds any JSON value.
+                x-kubernetes-preserve-unknown-fields: true
               suspend:
                 description: Suspend tells the controller to suspend the job.
                 type: boolean

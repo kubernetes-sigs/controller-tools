@@ -18,6 +18,12 @@ limitations under the License.
 
 package v1
 
+import (
+	jsontext "encoding/json/jsontext"
+
+	apiv1 "sigs.k8s.io/controller-tools/pkg/applyconfiguration/testdata/cronjob/api/v1"
+)
+
 // NoMarkerJobSpecApplyConfiguration represents a declarative configuration of the NoMarkerJobSpec type for use
 // with apply.
 //
@@ -25,6 +31,20 @@ package v1
 type NoMarkerJobSpecApplyConfiguration struct {
 	// Suspend tells the controller to suspend the job.
 	Suspend *bool `json:"suspend,omitempty"`
+	// rawJSON holds any JSON value.
+	RawJSON *jsontext.Value `json:"rawJSON,omitempty"`
+	// rawJSONPreserved holds any JSON value.
+	RawJSONPreserved *jsontext.Value `json:"rawJSONPreserved,omitempty"`
+	// rawJSONObject holds a JSON object with any fields.
+	RawJSONObject *jsontext.Value `json:"rawJSONObject,omitempty"`
+	// rawJSONPointer points to any JSON value.
+	RawJSONPointer *jsontext.Value `json:"rawJSONPointer,omitempty"`
+	// rawJSONList holds a list of any JSON values.
+	RawJSONList []jsontext.Value `json:"rawJSONList,omitempty"`
+	// rawJSONMap maps names to any JSON values.
+	RawJSONMap map[string]jsontext.Value `json:"rawJSONMap,omitempty"`
+	// namedBytes holds bytes as a base64 string.
+	NamedBytes *apiv1.NamedBytes `json:"namedBytes,omitempty"`
 }
 
 // NoMarkerJobSpecApplyConfiguration constructs a declarative configuration of the NoMarkerJobSpec type for use with
@@ -38,5 +58,69 @@ func NoMarkerJobSpec() *NoMarkerJobSpecApplyConfiguration {
 // If called multiple times, the Suspend field is set to the value of the last call.
 func (b *NoMarkerJobSpecApplyConfiguration) WithSuspend(value bool) *NoMarkerJobSpecApplyConfiguration {
 	b.Suspend = &value
+	return b
+}
+
+// WithRawJSON sets the RawJSON field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the RawJSON field is set to the value of the last call.
+func (b *NoMarkerJobSpecApplyConfiguration) WithRawJSON(value jsontext.Value) *NoMarkerJobSpecApplyConfiguration {
+	b.RawJSON = &value
+	return b
+}
+
+// WithRawJSONPreserved sets the RawJSONPreserved field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the RawJSONPreserved field is set to the value of the last call.
+func (b *NoMarkerJobSpecApplyConfiguration) WithRawJSONPreserved(value jsontext.Value) *NoMarkerJobSpecApplyConfiguration {
+	b.RawJSONPreserved = &value
+	return b
+}
+
+// WithRawJSONObject sets the RawJSONObject field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the RawJSONObject field is set to the value of the last call.
+func (b *NoMarkerJobSpecApplyConfiguration) WithRawJSONObject(value jsontext.Value) *NoMarkerJobSpecApplyConfiguration {
+	b.RawJSONObject = &value
+	return b
+}
+
+// WithRawJSONPointer sets the RawJSONPointer field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the RawJSONPointer field is set to the value of the last call.
+func (b *NoMarkerJobSpecApplyConfiguration) WithRawJSONPointer(value jsontext.Value) *NoMarkerJobSpecApplyConfiguration {
+	b.RawJSONPointer = &value
+	return b
+}
+
+// WithRawJSONList adds the given value to the RawJSONList field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the RawJSONList field.
+func (b *NoMarkerJobSpecApplyConfiguration) WithRawJSONList(values ...jsontext.Value) *NoMarkerJobSpecApplyConfiguration {
+	for i := range values {
+		b.RawJSONList = append(b.RawJSONList, values[i])
+	}
+	return b
+}
+
+// WithRawJSONMap puts the entries into the RawJSONMap field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, the entries provided by each call will be put on the RawJSONMap field,
+// overwriting an existing map entries in RawJSONMap field with the same key.
+func (b *NoMarkerJobSpecApplyConfiguration) WithRawJSONMap(entries map[string]jsontext.Value) *NoMarkerJobSpecApplyConfiguration {
+	if b.RawJSONMap == nil && len(entries) > 0 {
+		b.RawJSONMap = make(map[string]jsontext.Value, len(entries))
+	}
+	for k, v := range entries {
+		b.RawJSONMap[k] = v
+	}
+	return b
+}
+
+// WithNamedBytes sets the NamedBytes field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the NamedBytes field is set to the value of the last call.
+func (b *NoMarkerJobSpecApplyConfiguration) WithNamedBytes(value apiv1.NamedBytes) *NoMarkerJobSpecApplyConfiguration {
+	b.NamedBytes = &value
 	return b
 }
