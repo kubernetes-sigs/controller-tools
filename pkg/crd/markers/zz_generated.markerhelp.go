@@ -278,7 +278,7 @@ func (Maximum) Help() *markers.DefinitionHelp {
 		Category: "CRD validation",
 		DetailedHelp: markers.DetailedHelp{
 			Summary: "specifies the maximum numeric value that this field can have.",
-			Details: "Example:\n\n\t// +kubebuilder:validation:Maximum=100\n\tPercentage int32",
+			Details: "Note that the XIntOrString marker may also be required.\n\nExample:\n\n\t// +kubebuilder:validation:Maximum=100\n\tPercentage int32\n\n\t// +kubebuilder:validation:XIntOrString\n\t// +kubebuilder:validation:Maximum=65535\n\tPort intstr.IntOrString",
 		},
 		FieldHelp: map[string]markers.DetailedHelp{},
 	}
@@ -342,7 +342,7 @@ func (Minimum) Help() *markers.DefinitionHelp {
 		Category: "CRD validation",
 		DetailedHelp: markers.DetailedHelp{
 			Summary: "specifies the minimum numeric value that this field can have. Negative numbers are supported.",
-			Details: "Example:\n\n\t// +kubebuilder:validation:Minimum=0\n\tReplicas int32",
+			Details: "Note that the XIntOrString marker may also be required.\n\nExample:\n\n\t// +kubebuilder:validation:Minimum=0\n\tReplicas int32\n\n\t// +kubebuilder:validation:XIntOrString\n\t// +kubebuilder:validation:Minimum=0\n\tPort intstr.IntOrString",
 		},
 		FieldHelp: map[string]markers.DetailedHelp{},
 	}
@@ -609,7 +609,7 @@ func (XIntOrString) Help() *markers.DefinitionHelp {
 		Category: "CRD validation",
 		DetailedHelp: markers.DetailedHelp{
 			Summary: "marks a fields as an IntOrString.",
-			Details: "This is required when applying patterns or other validations to an IntOrString\nfield. Known information about the type is applied during the collapse phase\nand as such is not normally available during marker application.\n\nExample:\n\n\t// +kubebuilder:validation:XIntOrString\n\t// +kubebuilder:validation:Pattern=\"^(\\\\d+|\\\\d+%|)$\"\n\tPort intstr.IntOrString",
+			Details: "This is required when applying patterns, min/max, or other validations to an IntOrString\nfield. Known information about the type is applied during the collapse phase\nand as such is not normally available during marker application.\n\nString-based validations, such as Format and Pattern, are not enforced when\nthe value is numeric. Likewise, numeric validations such as Minimum\nare not enforced when the value is a string.\n\nExample:\n\n\t// +kubebuilder:validation:XIntOrString\n\t// +kubebuilder:validation:Pattern=\"^(\\\\d+|\\\\d+%|example-value)$\"\n\t// +kubebuilder:validation:Minimum=1\n\t// +kubebuilder:validation:Maximum=65535\n\tPort intstr.IntOrString",
 		},
 		FieldHelp: map[string]markers.DetailedHelp{},
 	}

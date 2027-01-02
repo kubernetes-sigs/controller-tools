@@ -1,0 +1,71 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: (devel)
+  name: intstrings.testdata.kubebuilder.io
+spec:
+  group: testdata.kubebuilder.io
+  names:
+    kind: IntString
+    listKind: IntStringList
+    plural: intstrings
+    singular: intstring
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              intString:
+                anyOf:
+                - type: integer
+                - type: string
+                description: |-
+                  This tests that an IntOrString can also have string validation.
+                  This can be useful if you want to limit the string to a percentage or integer.
+                  The XIntOrString marker is a requirement for having a pattern on this type.
+                maxLength: 11
+                maximum: 100
+                minLength: 2
+                minimum: 0
+                pattern: ^((100|[0-9]{1,2})%|[0-9]+|disabled)$
+                x-kubernetes-int-or-string: true
+              intStrings:
+                items:
+                  anyOf:
+                  - type: integer
+                  - type: string
+                  maxLength: 10
+                  maximum: 100
+                  minLength: 1
+                  minimum: 0
+                  pattern: ^((100|[0-9]{1,2})%|[0-9]+|disabled)$
+                  x-kubernetes-int-or-string: true
+                type: array
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
